@@ -55,7 +55,7 @@ Spec references like (SPEC 7.4) point into `SPEC.md`. Feature IDs (M1, S4, C3, .
 **Do** `Settings { version, commands_path: Option<String>, extra }`, `load/save` (atomic, tolerant), `resolve_data_file(env_value, settings, config_dir, data_dir) -> (PathBuf, Source)` where `Source` is `Environment | Settings | Default`, `~` expansion, relative-path resolution, `legacy_candidate(exe_dir, default_path, settings_exists) -> Option<PathBuf>` (SPEC 6.5). All directory inputs are **parameters** so tests need no real OS dirs.
 **Accept** `tests/settings.rs`: env beats settings beats default; empty env value is ignored; `~/x.json` expands; relative path resolves against the settings directory; invalid settings JSON yields defaults without error and without being deleted; unknown keys preserved on save; legacy candidate only when all three conditions in SPEC 6.5 hold.
 
-### [ ] T6. Query parsing (`search/query.rs`) (S1-S5)
+### [x] T6. Query parsing (`search/query.rs`) (S1-S5)
 **Do** `tokenize`, `parse_query`, `Query` (SPEC 7.1), regex building with flags and size limits.
 **Accept** `tests/golden_search.rs` (first part): for all 90 cases `parsed.tokens` and `parsed.tags` match exactly, `parsed.pattern` matches the pattern text (or none), `empty` matches, and `regex_flags` is checked only for `/…/flags` queries (SPEC 15 notes). Plus unit tests: `don't` stays one token; `tag:"audio files"` yields tag `audio files`; `"unclosed quote` does not panic; `/foo/I` and `/foo/z` fall back to literal; `re:(` falls back to literal `(`.
 
