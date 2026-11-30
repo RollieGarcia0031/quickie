@@ -16,20 +16,30 @@ median and every required window behavior worked.
 - Release build (`opt-level = 3`, `lto = "fat"`, `codegen-units = 1`,
   `panic = "abort"`, `strip = true`), `eframe 0.37.0`
 
-### First-frame timing
+### First-frame timing (corrected)
 
 Ten fresh-process launches per backend with
-`QUICK_HELP_EXIT_AFTER_FIRST_FRAME=1`. The hook closes the window after the
-first drawn frame and prints `first_frame_ms` to stderr.
+`QUICK_HELP_EXIT_AFTER_FIRST_FRAME=1`. In eframe 0.37 both backends tessellate
+and paint only after `App::ui` returns, so timing inside the first `App::ui`
+call excluded the first frame's rendering work. Those earlier numbers
+(145.8 ms glow / 172.8 ms wgpu) are superseded.
+
+The hook now requests a repaint on its first pass and records the elapsed time
+on the next pass, when `Frame::info().cpu_usage` is `Some` — eframe sets it
+after `post_rendering`, which also makes the window visible. It then requests
+closure. These numbers include first-frame paint work:
 
 | Backend | Min | Median | Mean | Max | Binary size |
 |---|---:|---:|---:|---:|---:|
-| glow | 137.9 ms | **145.8 ms** | 148.1 ms | 161.1 ms | 10,594,144 B (10.10 MiB) |
-| wgpu | 164.9 ms | **172.8 ms** | 174.6 ms | 190.7 ms | 14,524,512 B (13.85 MiB) |
+| glow | 198.1 ms | **210.3 ms** | 302.5 ms | 1126.7 ms | 10,594,400 B (10.10 MiB) |
+| wgpu | 241.2 ms | **263.6 ms** | 267.6 ms | 302.3 ms | 14,524,768 B (13.85 MiB) |
 
-The very first wgpu launch after building had a 530.6 ms outlier while its
-shader cache was cold; later launches used the driver cache. glow's first
-launch was 236.9 ms. This does not change the medians.
+The first glow launch after rebuilding had a 1126.7 ms cold shader-compile
+outlier; the other nine were 198.1-222.4 ms. The first wgpu launch was
+289.4 ms with a warm shader cache (its earlier cold-cache launch took 530.6 ms
+under the old hook). The 400 ms toolkit gate is evaluated on these corrected
+medians: both backends pass (210.3 ms and 263.6 ms), so the gate does not
+require stopping.
 
 ### Window behavior
 
@@ -48,9 +58,12 @@ Verified on X11/Xfwm4 for both backends:
   implements this workaround, and the real app will do the same on its first
   frame. Wayland was not tested; per SPEC 11.4 it remains best-effort there.
 
+With the hook disabled, both rebuilt spikes stayed open, printed no timing
+line, and still closed on Escape with exit status 0.
+
 ### Why glow
 
-glow has the faster median (145.8 ms vs 172.8 ms), about 27% smaller binary,
-and lower run-to-run spread. Both satisfy the startup target and all window
-requirements. `quickhelp` therefore defaults to the `glow` feature; the `wgpu`
-feature is kept for the comparison build only.
+glow has the faster measured median (210.3 ms vs 263.6 ms) and about 27%
+smaller binary. Both satisfy the startup target and all window requirements.
+`quickhelp` therefore defaults to the `glow` feature; the `wgpu` feature is kept
+for the comparison build only.

@@ -5,8 +5,10 @@
 //!   cargo build --release -p quickhelp --example spike --no-default-features --features glow
 //!   cargo build --release -p quickhelp --example spike --no-default-features --features wgpu
 //!
-//! With `QUICK_HELP_EXIT_AFTER_FIRST_FRAME=1` the window closes after drawing
-//! its first frame and prints `first_frame_ms=<n>` to stderr (SPEC 8.4).
+//! With `QUICK_HELP_EXIT_AFTER_FIRST_FRAME=1` the window closes after its first
+//! painted frame and prints `first_frame_ms=<n>` to stderr (SPEC 8.4).
+//! eframe reports frame CPU usage only after painting, so the timing is taken
+//! on the next UI pass, with a repaint requested on the first pass.
 
 use std::time::Instant;
 
@@ -65,7 +67,7 @@ struct SpikeApp {
     started: Instant,
     search: String,
     exit_after_first_frame: bool,
-    first_frame_done: bool,
+    first_paint_confirmed: bool,
     window_level_applied: bool,
 }
 
@@ -79,14 +81,14 @@ impl SpikeApp {
             started,
             search: String::new(),
             exit_after_first_frame,
-            first_frame_done: false,
+            first_paint_confirmed: false,
             window_level_applied: false,
         }
     }
 }
 
 impl eframe::App for SpikeApp {
-    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+    fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
 
         // winit's creation-time always-on-top request is dropped by some X11
@@ -121,13 +123,20 @@ impl eframe::App for SpikeApp {
             });
         });
 
-        if self.exit_after_first_frame && !self.first_frame_done {
-            self.first_frame_done = true;
-            eprintln!(
-                "first_frame_ms={}",
-                self.started.elapsed().as_secs_f64() * 1000.0
-            );
-            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+        if self.exit_after_first_frame {
+            // eframe sets `cpu_usage` after tessellating, painting and showing
+            // the window, so `None` means this is still the first UI pass.
+            if frame.info().cpu_usage.is_none() {
+                // Force the next pass, where the completed paint is observable.
+                ctx.request_repaint();
+            } else if !self.first_paint_confirmed {
+                self.first_paint_confirmed = true;
+                eprintln!(
+                    "first_frame_ms={}",
+                    self.started.elapsed().as_secs_f64() * 1000.0
+                );
+                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            }
         }
     }
 }
