@@ -19,7 +19,7 @@ Spec references like (SPEC 7.4) point into `SPEC.md`. Feature IDs (M1, S4, C3, .
 - `cargo tree -p quickhelp-core` shows no egui, eframe, rfd, arboard, open.
 - `python3 tools/spec_check.py golden` prints `SEARCH FAILURES: 0` and `MODEL/LOAD FAILURES: 0`.
 
-### [ ] T1. Spike: toolkit gate (throwaway, in `crates/quickhelp/examples/spike.rs`)
+### [x] T1. Spike: toolkit gate (throwaway, in `crates/quickhelp/examples/spike.rs`)
 **Do** a minimal eframe window: a text box and a scrollable list of 200 rows. Window 900x590, not resizable, always on top, centered, `Esc` closes. Implement the `QUICK_HELP_EXIT_AFTER_FIRST_FRAME` hook (SPEC 8.4). Try both the `glow` and `wgpu` backends and compare `first_frame_ms` over 10 runs each.
 
 **Accept**

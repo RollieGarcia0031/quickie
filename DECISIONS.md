@@ -1,1 +1,69 @@
 # Decisions
+
+## T1: GUI toolkit and renderer (2026-11-30)
+
+**Decision: eframe 0.37 with the `glow` (OpenGL) renderer.** The task's
+"stop and ask" gate was not triggered: both backends were well under 400 ms
+median and every required window behavior worked.
+
+### Environment
+
+- Linux Mint 22.1 (Ubuntu 24.04 base), kernel 6.8.0-151
+- X11 session (`:0.0`), Xfce 4.18 / Xfwm4 4.18.0
+- Intel HD Graphics 520 (Skylake GT2), Mesa 25.2.8
+- Display 1366x768 at egui scale factor 1.0833 (so the requested 900x590
+  logical points became 975x639 physical pixels)
+- Release build (`opt-level = 3`, `lto = "fat"`, `codegen-units = 1`,
+  `panic = "abort"`, `strip = true`), `eframe 0.37.0`
+
+### First-frame timing (corrected)
+
+Ten fresh-process launches per backend with
+`QUICK_HELP_EXIT_AFTER_FIRST_FRAME=1`. In eframe 0.37 both backends tessellate
+and paint only after `App::ui` returns, so timing inside the first `App::ui`
+call excluded the first frame's rendering work. Those earlier numbers
+(145.8 ms glow / 172.8 ms wgpu) are superseded.
+
+The hook now requests a repaint on its first pass and records the elapsed time
+on the next pass, when `Frame::info().cpu_usage` is `Some` — eframe sets it
+after `post_rendering`, which also makes the window visible. It then requests
+closure. These numbers include first-frame paint work:
+
+| Backend | Min | Median | Mean | Max | Binary size |
+|---|---:|---:|---:|---:|---:|
+| glow | 198.1 ms | **210.3 ms** | 302.5 ms | 1126.7 ms | 10,594,400 B (10.10 MiB) |
+| wgpu | 241.2 ms | **263.6 ms** | 267.6 ms | 302.3 ms | 14,524,768 B (13.85 MiB) |
+
+The first glow launch after rebuilding had a 1126.7 ms cold shader-compile
+outlier; the other nine were 198.1-222.4 ms. The first wgpu launch was
+289.4 ms with a warm shader cache (its earlier cold-cache launch took 530.6 ms
+under the old hook). The 400 ms toolkit gate is evaluated on these corrected
+medians: both backends pass (210.3 ms and 263.6 ms), so the gate does not
+require stopping.
+
+### Window behavior
+
+Verified on X11/Xfwm4 for both backends:
+
+- **Size:** requested 900x590 logical, actual 975x639 physical at 1.0833
+  scale, i.e. exactly 900x590 logical.
+- **Fixed size:** `WM_NORMAL_HINTS` reports minimum = maximum = 975x639.
+- **Centering:** window requested at 196,64 on a 1366x768 screen, the exact
+  center for a 975x639 window ((1366-975)/2, (768-639)/2).
+- **Esc:** synthetic Escape key closed the window with exit status 0.
+- **Always on top:** eframe's creation-time `with_always_on_top()` request is
+  dropped by Xfwm4 (the window showed only `_NET_WM_STATE_FOCUSED`). Re-applying
+  `egui::ViewportCommand::WindowLevel(AlwaysOnTop)` once after the window is
+  mapped works: both backends then report `_NET_WM_STATE_ABOVE`. The spike
+  implements this workaround, and the real app will do the same on its first
+  frame. Wayland was not tested; per SPEC 11.4 it remains best-effort there.
+
+With the hook disabled, both rebuilt spikes stayed open, printed no timing
+line, and still closed on Escape with exit status 0.
+
+### Why glow
+
+glow has the faster measured median (210.3 ms vs 263.6 ms) and about 27%
+smaller binary. Both satisfy the startup target and all window requirements.
+`quickhelp` therefore defaults to the `glow` feature; the `wgpu` feature is kept
+for the comparison build only.
