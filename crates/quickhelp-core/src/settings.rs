@@ -242,6 +242,9 @@ fn expand_home(value: &str, home_dir: &Path) -> PathBuf {
         .strip_prefix("~/")
         .or_else(|| value.strip_prefix("~\\"))
     {
+        // Drop extra leading separators so `~//x` cannot become an absolute
+        // path that escapes the home directory when joined.
+        let rest = rest.trim_start_matches(['/', '\\']);
         return home_dir.join(rest);
     }
     PathBuf::from(value)

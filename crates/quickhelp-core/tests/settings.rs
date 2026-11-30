@@ -106,6 +106,25 @@ fn tilde_expands_to_the_home_directory() {
 }
 
 #[test]
+fn repeated_separators_after_tilde_stay_inside_home() {
+    let (config, data, home, cwd) = dirs();
+
+    let (path, source) = resolve_data_file(
+        None,
+        &pinned("~//commands.json"),
+        &config,
+        &data,
+        &home,
+        &cwd,
+    );
+    assert_eq!(path, home.join("commands.json"));
+    assert_eq!(source, Source::Settings);
+
+    let (path, _) = resolve_data_file(None, &pinned("~//"), &config, &data, &home, &cwd);
+    assert_eq!(path, home);
+}
+
+#[test]
 fn other_user_tilde_prefixes_stay_literal() {
     let (config, data, home, cwd) = dirs();
 
