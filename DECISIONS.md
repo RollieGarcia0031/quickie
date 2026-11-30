@@ -149,3 +149,19 @@ for the comparison build only.
 - **Saved key order is `version`, `commands_path`, then the extras.** Extras keep
   their loaded order (`preserve_order`), and an extra key named `version` or
   `commands_path` is skipped rather than written twice.
+
+## T6: Query parsing (2026-12-01)
+
+- **`Query` carries a public `regex_flags` string.** SPEC 7.1's struct does not
+  list it, but the T6 acceptance checks `parsed.regex_flags` for slash queries
+  and `regex::Regex` exposes no flag getters. The string uses the fixture's
+  fixed `i`, `m`, `s`, `x` order. `re:(?i)…` leaves it empty, matching SPEC 15's
+  warning that Python's inline-flag report cannot be reproduced.
+- **Regex building follows the reference's fallback rules.** Slash syntax
+  requires a lowercase-only suffix; uppercase flags like `/foo/I` are literal.
+  An unknown flag or a compile error falls back to the raw `joined` text for
+  slash syntax, and to the trimmed `re:` pattern otherwise. `size_limit` is
+  `1 << 20` and `dfa_size_limit` is `1 << 22`.
+- **Tokenization is char-based.** Quotes open only at a token start or after
+  `:`, matching the reference's `(not cur) or cur.endswith(":")`; a token that is
+  exactly `tag:` stays a word, while an empty quoted tag is discarded.
