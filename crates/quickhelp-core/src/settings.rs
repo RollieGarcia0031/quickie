@@ -198,7 +198,7 @@ pub fn legacy_candidate(
         return None;
     }
     let candidate = exe_dir.join("commands.json");
-    candidate.exists().then_some(candidate)
+    candidate.is_file().then_some(candidate)
 }
 
 fn parse(text: &str) -> Result<Settings, String> {

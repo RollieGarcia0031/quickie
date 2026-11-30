@@ -422,3 +422,30 @@ fn legacy_candidate_needs_a_file_next_to_the_executable() {
 
     assert_eq!(legacy_candidate(&exe_dir, &default_path, false), None);
 }
+
+#[test]
+fn legacy_candidate_rejects_a_directory_named_commands_json() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let exe_dir = dir.path().join("app");
+    fs::create_dir_all(exe_dir.join("commands.json")).expect("candidate directory");
+    let default_path = dir.path().join("data/commands.json");
+
+    assert_eq!(legacy_candidate(&exe_dir, &default_path, false), None);
+}
+
+#[cfg(unix)]
+#[test]
+fn legacy_candidate_accepts_a_symlink_to_a_file() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let exe_dir = dir.path().join("app");
+    fs::create_dir(&exe_dir).expect("exe dir");
+    let real = dir.path().join("elsewhere.json");
+    fs::write(&real, "{}").expect("write real file");
+    std::os::unix::fs::symlink(&real, exe_dir.join("commands.json")).expect("symlink");
+    let default_path = dir.path().join("data/commands.json");
+
+    assert_eq!(
+        legacy_candidate(&exe_dir, &default_path, false),
+        Some(exe_dir.join("commands.json"))
+    );
+}
