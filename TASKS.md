@@ -36,7 +36,7 @@ Spec references like (SPEC 7.4) point into `SPEC.md`. Feature IDs (M1, S4, C3, .
 - `tests/golden_model.rs` runs every case in `golden/model_cases.json`: `to_value(from_value(input))` equals `output` **and has identical key order** (compare `serde_json::to_string` of both, with `preserve_order` on).
 - Extra unit tests: bool becomes `"true"`, nested value in a text field becomes compact JSON, `tags` never survives in `extra`, an entry that is not an object is an error.
 
-### [ ] T3. Categories (`categories.rs`) (C2, C3, C4, D7)
+### [x] T3. Categories (`categories.rs`) (C2, C3, C4, D7)
 **Do** `CommandDatabase`, and every function in the SPEC 4 table with the exact error messages.
 **Accept** unit tests (`tests/categories.rs`) covering each function:
 - `find_name` ignores case/whitespace; `validate_new_name` messages; case-only rename is allowed when `current` matches.
