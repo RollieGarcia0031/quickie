@@ -7,7 +7,7 @@ Spec references like (SPEC 7.4) point into `SPEC.md`. Feature IDs (M1, S4, C3, .
 
 ## Phase A: Foundations
 
-### [ ] T0. Workspace scaffold
+### [x] T0. Workspace scaffold
 **Do**
 - Create the layout in `AGENTS.md` section 3: workspace `Cargo.toml` (resolver 2, release profile from SPEC 13), `rust-toolchain.toml` (stable), both crates with empty `lib.rs`/`main.rs`, `README.md` stub, `DECISIONS.md` (empty heading), `.gitignore` (`/target`).
 - `quickhelp-core` has **no** GUI dependencies. Add `#![forbid(unsafe_code)]`.
