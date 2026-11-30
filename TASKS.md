@@ -51,7 +51,7 @@ Spec references like (SPEC 7.4) point into `SPEC.md`. Feature IDs (M1, S4, C3, .
 - Tests: `load_or_create` creates a missing file (and parent dirs) with the empty database; leaves an invalid existing file untouched; `save` creates parent dirs; `save` keeps permission bits of an existing file (`#[cfg(unix)]`); a simulated write failure leaves the original and no stray `.tmp` file.
 - Round-trip: load `golden/sample_commands.json`, save, reload, and the result equals `golden/sample_loaded.json` parsed as JSON.
 
-### [ ] T5. Settings (`settings.rs`) (C9, SPEC 6)
+### [x] T5. Settings (`settings.rs`) (C9, SPEC 6)
 **Do** `Settings { version, commands_path: Option<String>, extra }`, `load/save` (atomic, tolerant), `resolve_data_file(env_value, settings, config_dir, data_dir) -> (PathBuf, Source)` where `Source` is `Environment | Settings | Default`, `~` expansion, relative-path resolution, `legacy_candidate(exe_dir, default_path, settings_exists) -> Option<PathBuf>` (SPEC 6.5). All directory inputs are **parameters** so tests need no real OS dirs.
 **Accept** `tests/settings.rs`: env beats settings beats default; empty env value is ignored; `~/x.json` expands; relative path resolves against the settings directory; invalid settings JSON yields defaults without error and without being deleted; unknown keys preserved on save; legacy candidate only when all three conditions in SPEC 6.5 hold.
 
