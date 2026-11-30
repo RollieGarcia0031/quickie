@@ -165,3 +165,18 @@ for the comparison build only.
 - **Tokenization is char-based.** Quotes open only at a token start or after
   `:`, matching the reference's `(not cur) or cur.endswith(":")`; a token that is
   exactly `tag:` stays a word, while an empty quoted tag is discarded.
+
+## T7: Fuzzy ratio and scoring (2026-12-01)
+
+- **`ratio` is a literal `difflib` port.** It works on `Vec<char>`, takes the
+  longest common block with a strict `>` comparison (earliest `i`, then earliest
+  `j`), and recurses on both remainders. `FUZZ_MIN_RATIO`/`FUZZ_MIN_LEN` live in
+  `fuzzy.rs` with it.
+- **Word-score helpers stay private in `score.rs`.** `word_start_hit`,
+  `is_word` and `words_of` are only used by `word_score`; the weights table and
+  `CROSS_FIELD_REGEX_BASELINE` are public consts there.
+- **`_` is a word character**, so `x_merge` gets the 0.45 substring weight, not
+  the 0.8 word-start weight, exactly like the reference's `isalnum() or "_"`.
+- **`match_score` reads the borrowed `SearchFields`.** The `tags` join happens
+  only for regex queries, keeping literal scoring allocation-free until the
+  T8 `SearchIndex` precomputes the lowercase fields.
