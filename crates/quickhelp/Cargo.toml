@@ -6,3 +6,11 @@ edition = "2021"
 [[bin]]
 name = "quickhelp"
 path = "src/main.rs"
+
+[features]
+default = ["glow"]
+glow = ["eframe/glow"]
+wgpu = ["eframe/wgpu"]
+
+[dev-dependencies]
+eframe = { version = "0.37.0", default-features = false, features = ["accesskit", "clipboard", "default_fonts", "links", "system_fonts", "wayland", "x11"] }
