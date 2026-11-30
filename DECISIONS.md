@@ -127,3 +127,25 @@ for the comparison build only.
   another process creates the file first, the `AlreadyExists` failure leads to a
   normal `load()` that reports the real contents (or their real error). Invalid
   or unreadable existing files never trigger a write attempt.
+
+## T5: Settings resolution (2026-12-01)
+
+- **`resolve_data_file` also takes `home_dir` and `cwd`.** TASKS names the main
+  four inputs, but SPEC 6.2/6.3 expand `~` and resolve relative environment
+  values against the current directory. Passing both keeps every directory a
+  parameter, so tests never touch real OS directories.
+- **`~user/...` is not expanded.** Only `~`, `~/...` and `~\...` use the home
+  directory; other forms stay literal and then resolve relative to their base.
+- **`Settings::load` returns `SettingsLoad { settings, notice }`.** A missing
+  file is silent; unreadable or malformed files return defaults plus a
+  path-qualified status-bar notice, and are never written or deleted.
+- **An unexpected `version` falls back to 1 silently.** Missing, null, negative,
+  fractional or string versions use [`SETTINGS_VERSION`]; only structural
+  problems (`commands_path` not a string/null, non-object root, invalid JSON)
+  produce a notice.
+- **`commands_path` is saved verbatim, and written as `null` when unset.**
+  Expansion and relative resolution happen only in `resolve_data_file`, so the
+  settings file keeps exactly what the user chose. Blank values load as `None`.
+- **Saved key order is `version`, `commands_path`, then the extras.** Extras keep
+  their loaded order (`preserve_order`), and an extra key named `version` or
+  `commands_path` is skipped rather than written twice.
