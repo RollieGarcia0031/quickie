@@ -107,3 +107,23 @@ for the comparison build only.
   `Uncategorized` into the middle: SPEC 4 step 3 and T3 require the fallback
   last when absent. No golden fixture distinguishes this edge case, and a
   fallback already in the stored registry keeps its position and spelling.
+
+## T4: Storage errors and atomic writes (2026-12-01)
+
+- **Every `StorageError` message includes the file path.** The ErrorView and the
+  Configure save-error modal can show `err.to_string()` unchanged (SPEC 5, 10.1).
+- **Invalid UTF-8 is a `Read` error.** The format is UTF-8 text, so
+  `fs::read_to_string` reports it alongside other IO failures.
+- **`write_atomic` is `pub(crate)`.** T5's settings file reuses the same helper
+  (SPEC 6.2) and maps its `io::Error` into the settings error type.
+- **New files get `0o644` on Unix.** `NamedTempFile` defaults to `0o600`; the
+  helper applies the mode explicitly when the target is absent and copies the
+  existing bits (`& 0o7777`) when it is present.
+- **The write-failure test uses a directory as the target.** `persist` fails on
+  every OS in that case, which is deterministic without permission tricks, and
+  the parent directory is checked for stray temporary files.
+- **`load_or_create` never replaces a file.** It attempts creation only when the
+  load error is `Read`/`NotFound`, and creates with `persist_noclobber`. If
+  another process creates the file first, the `AlreadyExists` failure leads to a
+  normal `load()` that reports the real contents (or their real error). Invalid
+  or unreadable existing files never trigger a write attempt.

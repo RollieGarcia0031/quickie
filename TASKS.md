@@ -44,7 +44,7 @@ Spec references like (SPEC 7.4) point into `SPEC.md`. Feature IDs (M1, S4, C3, .
 - `delete_category` moves entries to `Uncategorized`, appends `Uncategorized` if missing, errors for `Uncategorized` itself and for unknown names.
 - `move_category` returns false at both ends; swap semantics.
 
-### [ ] T4. Storage (`storage.rs`) (D1, D4, D5)
+### [x] T4. Storage (`storage.rs`) (D1, D4, D5)
 **Do** `StorageError`, `CommandStore::{new, path, load, load_or_create, save}` exactly per SPEC 5.
 **Accept**
 - `tests/golden_load.rs` over `golden/load_cases.json`: write `input`/`input_text` to a temp file, `load`; error cases return `Err` and the file is byte-identical afterward; success cases give the expected `categories`, and `save` then produces **exactly** `saved_text`.
