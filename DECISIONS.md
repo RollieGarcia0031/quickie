@@ -67,3 +67,22 @@ glow has the faster measured median (210.3 ms vs 263.6 ms) and about 27%
 smaller binary. Both satisfy the startup target and all window requirements.
 `quickhelp` therefore defaults to the `glow` feature; the `wgpu` feature is kept
 for the comparison build only.
+
+## T2: Model coercions and helper shapes (2026-12-01)
+
+- **Object and array text fields become compact JSON.** `spec_check.py`'s
+  `as_text` uses Python `json.dumps` defaults (spaces after `:` and `,`), but
+  SPEC 3.2 and T2 both say "compact JSON", and no golden case covers a nested
+  value in a text field. `Command::from_value` writes `{"a":1,"b":[2,3]}`.
+- **`normalize_name(&str)`, not `normalize_name(&Value)`.** `from_value` handles
+  null/missing values through `as_text` first, leaving one string-only code path;
+  `categories.rs` reuses the same function for comparison keys.
+- **`from_value` reports `ModelError::NotAnObject` without an index.** The
+  storage layer owns the 1-based index and file path in the user-facing
+  "Entry N is not an object" message.
+- **`search_fields()` returns a borrowed struct**, with `tags()` joining keywords
+  on demand instead of `[String; 6]`, so the T8 scoring loop can stay
+  allocation-free (SPEC 7.7).
+- **Key order comes from `serde_json`'s `preserve_order` feature.** Unknown keys
+  are cloned in input order, and `to_value` skips an extra key whose name was
+  already written by the fixed prefix.

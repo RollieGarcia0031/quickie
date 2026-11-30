@@ -30,7 +30,7 @@ Spec references like (SPEC 7.4) point into `SPEC.md`. Feature IDs (M1, S4, C3, .
 
 ## Phase B: Core library (`quickhelp-core`), pure logic, fully tested
 
-### [ ] T2. Model (`model.rs`) (D2, D3, C8)
+### [x] T2. Model (`model.rs`) (D2, D3, C8)
 **Do** `Kind`, `Command`, `normalize_name`, `Command::from_value(&Value) -> Result<Command, ...>`, `Command::to_value()`, `Command::clone` (derive), helper `search_fields()` (SPEC 3, 7.2).
 **Accept**
 - `tests/golden_model.rs` runs every case in `golden/model_cases.json`: `to_value(from_value(input))` equals `output` **and has identical key order** (compare `serde_json::to_string` of both, with `preserve_order` on).
