@@ -1,0 +1,270 @@
+{
+  "categories": [
+    "Video",
+    "Git",
+    "Web",
+    "System",
+    "Uncategorized"
+  ],
+  "commands": [
+    {
+      "category": "Video",
+      "title": "Convert MP4 to GIF",
+      "description": "Turn a video clip into an animated gif",
+      "command": "ffmpeg -i input.mp4 -vf fps=10 output.gif",
+      "notes": "Lower fps to shrink the file",
+      "keywords": [
+        "ffmpeg",
+        "gif",
+        "convert"
+      ]
+    },
+    {
+      "category": "Video",
+      "title": "Trim video",
+      "description": "Cut a section without re-encoding",
+      "command": "ffmpeg -ss 00:00:10 -to 00:00:20 -i in.mp4 -c copy out.mp4",
+      "notes": "",
+      "keywords": [
+        "ffmpeg",
+        "cut"
+      ]
+    },
+    {
+      "category": "Video",
+      "title": "Extract audio",
+      "description": "Save the audio track as mp3",
+      "command": "ffmpeg -i in.mp4 -vn -acodec libmp3lame out.mp3",
+      "notes": "Use -q:a 2 for good quality",
+      "keywords": [
+        "audio",
+        "mp3",
+        "FFmpeg"
+      ]
+    },
+    {
+      "category": "Git",
+      "title": "Undo last commit",
+      "description": "Keep changes staged",
+      "command": "git reset --soft HEAD~1",
+      "notes": "Do not use after pushing",
+      "keywords": [
+        "git",
+        "undo",
+        "reset"
+      ]
+    },
+    {
+      "category": "Git",
+      "title": "Show branch graph",
+      "description": "Pretty log graph",
+      "command": "git log --oneline --graph --all",
+      "notes": "",
+      "keywords": [
+        "git",
+        "log"
+      ]
+    },
+    {
+      "category": "Git",
+      "title": "Stash with message",
+      "description": "Save work in progress",
+      "command": "git stash push -m \"wip\"",
+      "notes": "List with git stash list",
+      "keywords": [
+        "Git",
+        "stash"
+      ]
+    },
+    {
+      "category": "Web",
+      "title": "Rust documentation",
+      "description": "The official Rust docs",
+      "command": "https://doc.rust-lang.org/std/",
+      "notes": "",
+      "kind": "url",
+      "keywords": [
+        "rust",
+        "docs"
+      ]
+    },
+    {
+      "category": "Web",
+      "title": "MDN Web Docs",
+      "description": "HTML, CSS and JS reference",
+      "command": "https://developer.mozilla.org/",
+      "notes": "Great for CSS",
+      "kind": "url",
+      "keywords": [
+        "css",
+        "html",
+        "js"
+      ]
+    },
+    {
+      "category": "Web",
+      "title": "Open example site",
+      "description": "",
+      "command": "",
+      "notes": "Link with an empty command",
+      "kind": "url"
+    },
+    {
+      "category": "System",
+      "title": "Disk usage",
+      "description": "Largest folders first",
+      "command": "du -h --max-depth=1 | sort -hr",
+      "notes": "Run in the folder you care about",
+      "keywords": [
+        "disk",
+        "du"
+      ]
+    },
+    {
+      "category": "System",
+      "title": "List listening ports",
+      "description": "Which process uses a port",
+      "command": "ss -tulpn",
+      "notes": "Needs sudo for process names",
+      "keywords": [
+        "network",
+        "ports"
+      ]
+    },
+    {
+      "category": "System",
+      "title": "Docker cleanup",
+      "description": "Remove unused images and containers",
+      "command": "docker system prune -af\ndocker volume prune -f",
+      "notes": "Destructive!",
+      "keywords": [
+        "docker",
+        "cleanup"
+      ]
+    },
+    {
+      "category": "System",
+      "title": "Don't forget the backup",
+      "description": "Rsync the home folder",
+      "command": "rsync -avh --delete ~/ /mnt/backup/",
+      "notes": "It's a dry run with -n",
+      "keywords": [
+        "backup",
+        "rsync"
+      ]
+    },
+    {
+      "category": "System",
+      "title": "Café wifi reset",
+      "description": "Restart the network manager",
+      "command": "sudo systemctl restart NetworkManager",
+      "notes": "Résumé of steps: unplug, wait, replug",
+      "keywords": [
+        "wifi",
+        "café"
+      ]
+    },
+    {
+      "category": "System",
+      "title": "Path with slashes",
+      "description": "Find the config",
+      "command": "/home/user/.config/app/settings.json",
+      "notes": "",
+      "keywords": [
+        "config",
+        "path"
+      ]
+    },
+    {
+      "category": "Uncategorized",
+      "title": "Merge video and audio",
+      "description": "Combine streams",
+      "command": "ffmpeg -i v.mp4 -i a.mp3 -c copy merged.mp4",
+      "notes": "fast",
+      "keywords": [
+        "merge",
+        "ffmpeg"
+      ]
+    },
+    {
+      "category": "Uncategorized",
+      "title": "Merge audio",
+      "description": "Concatenate mp3 files",
+      "command": "cat a.mp3 b.mp3 > all.mp3",
+      "notes": "",
+      "keywords": [
+        "merge"
+      ]
+    },
+    {
+      "category": "Uncategorized",
+      "title": "Video",
+      "description": "merge streams somehow",
+      "command": "",
+      "notes": ""
+    },
+    {
+      "category": "Uncategorized",
+      "title": "Multi\nline title ignored?",
+      "description": "d",
+      "command": "x",
+      "notes": "n",
+      "keywords": [
+        "t"
+      ]
+    },
+    {
+      "category": "Video",
+      "title": "Compress to H.265",
+      "description": "Smaller files, same look",
+      "command": "ffmpeg -i in.mp4 -c:v libx265 -crf 28 out.mp4",
+      "notes": "Slow but effective",
+      "keywords": [
+        "h265",
+        "hevc",
+        "compress"
+      ],
+      "x_custom": {
+        "rating": 5,
+        "tags": [
+          "a",
+          "b"
+        ]
+      }
+    },
+    {
+      "category": "Git",
+      "title": "Clone shallow",
+      "description": "Fetch only the latest commit",
+      "command": "git clone --depth 1 <url>",
+      "notes": "Use --unshallow to fetch the rest",
+      "keywords": [
+        "git",
+        "clone"
+      ]
+    },
+    {
+      "category": "Web",
+      "title": "Curl JSON POST",
+      "description": "Send JSON to an API",
+      "command": "curl -X POST -H 'Content-Type: application/json' -d '{\"a\":1}' https://example.com",
+      "notes": "",
+      "keywords": [
+        "curl",
+        "http",
+        "api"
+      ]
+    },
+    {
+      "category": "System",
+      "title": "Kill by name",
+      "description": "Stop a process",
+      "command": "pkill -f name",
+      "notes": "-9 as a last resort",
+      "keywords": [
+        "kill",
+        "process"
+      ]
+    }
+  ]
+}

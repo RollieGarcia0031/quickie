@@ -1,0 +1,204 @@
+{
+ "note": "spans are [start,end) in CHARACTER (Unicode scalar) indexes; Rust must convert from byte offsets. Spans are merged when overlapping or touching.",
+ "cases": [
+  {
+   "text": "Merge video and audio",
+   "query": "merge",
+   "spans": [
+    [
+     0,
+     5
+    ]
+   ]
+  },
+  {
+   "text": "Merge video and audio",
+   "query": "MERGE video",
+   "spans": [
+    [
+     0,
+     5
+    ],
+    [
+     6,
+     11
+    ]
+   ]
+  },
+  {
+   "text": "ffmpeg -i in.mp4",
+   "query": "ffmpeg mp4",
+   "spans": [
+    [
+     0,
+     6
+    ],
+    [
+     13,
+     16
+    ]
+   ]
+  },
+  {
+   "text": "aaaa",
+   "query": "aa",
+   "spans": [
+    [
+     0,
+     4
+    ]
+   ]
+  },
+  {
+   "text": "abc abc",
+   "query": "b",
+   "spans": [
+    [
+     1,
+     2
+    ],
+    [
+     5,
+     6
+    ]
+   ]
+  },
+  {
+   "text": "git stash push",
+   "query": "git stash",
+   "spans": [
+    [
+     0,
+     3
+    ],
+    [
+     4,
+     9
+    ]
+   ]
+  },
+  {
+   "text": "Café wifi",
+   "query": "café",
+   "spans": [
+    [
+     0,
+     4
+    ]
+   ]
+  },
+  {
+   "text": "Café wifi",
+   "query": "caf",
+   "spans": [
+    [
+     0,
+     3
+    ]
+   ]
+  },
+  {
+   "text": "a.b a*b",
+   "query": "a.b",
+   "spans": [
+    [
+     0,
+     3
+    ]
+   ]
+  },
+  {
+   "text": "x",
+   "query": "y",
+   "spans": []
+  },
+  {
+   "text": "",
+   "query": "x",
+   "spans": []
+  },
+  {
+   "text": "hello",
+   "query": "re:l+",
+   "spans": [
+    [
+     2,
+     4
+    ]
+   ]
+  },
+  {
+   "text": "hello",
+   "query": "/^h/",
+   "spans": [
+    [
+     0,
+     1
+    ]
+   ]
+  },
+  {
+   "text": "hello",
+   "query": "re:^",
+   "spans": []
+  },
+  {
+   "text": "foo bar foo",
+   "query": "/foo/i",
+   "spans": [
+    [
+     0,
+     3
+    ],
+    [
+     8,
+     11
+    ]
+   ]
+  },
+  {
+   "text": "FOO bar",
+   "query": "re:foo",
+   "spans": []
+  },
+  {
+   "text": "FOO bar",
+   "query": "/foo/i",
+   "spans": [
+    [
+     0,
+     3
+    ]
+   ]
+  },
+  {
+   "text": "one two",
+   "query": "tag:one",
+   "spans": []
+  },
+  {
+   "text": "one two",
+   "query": "one tag:two",
+   "spans": [
+    [
+     0,
+     3
+    ]
+   ]
+  },
+  {
+   "text": "résumé résumé",
+   "query": "résumé",
+   "spans": [
+    [
+     0,
+     6
+    ],
+    [
+     7,
+     13
+    ]
+   ]
+  }
+ ]
+}

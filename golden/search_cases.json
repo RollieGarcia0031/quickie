@@ -1,0 +1,3675 @@
+{
+ "note": "indexes refer to commands[] of sample_loaded.json. scores rounded to 4 dp; compare with abs tol 1e-3. Empty query returns every command in original order with score 0 (not scored).",
+ "cases": [
+  {
+   "query": "",
+   "parsed": {
+    "tokens": [],
+    "tags": [],
+    "pattern": null,
+    "regex_flags": "",
+    "empty": true
+   },
+   "results": [
+    {
+     "index": 0,
+     "title": "Convert MP4 to GIF",
+     "score": 0.0
+    },
+    {
+     "index": 1,
+     "title": "Trim video",
+     "score": 0.0
+    },
+    {
+     "index": 2,
+     "title": "Extract audio",
+     "score": 0.0
+    },
+    {
+     "index": 3,
+     "title": "Undo last commit",
+     "score": 0.0
+    },
+    {
+     "index": 4,
+     "title": "Show branch graph",
+     "score": 0.0
+    },
+    {
+     "index": 5,
+     "title": "Stash with message",
+     "score": 0.0
+    },
+    {
+     "index": 6,
+     "title": "Rust documentation",
+     "score": 0.0
+    },
+    {
+     "index": 7,
+     "title": "MDN Web Docs",
+     "score": 0.0
+    },
+    {
+     "index": 8,
+     "title": "Open example site",
+     "score": 0.0
+    },
+    {
+     "index": 9,
+     "title": "Disk usage",
+     "score": 0.0
+    },
+    {
+     "index": 10,
+     "title": "List listening ports",
+     "score": 0.0
+    },
+    {
+     "index": 11,
+     "title": "Docker cleanup",
+     "score": 0.0
+    },
+    {
+     "index": 12,
+     "title": "Don't forget the backup",
+     "score": 0.0
+    },
+    {
+     "index": 13,
+     "title": "Café wifi reset",
+     "score": 0.0
+    },
+    {
+     "index": 14,
+     "title": "Path with slashes",
+     "score": 0.0
+    },
+    {
+     "index": 15,
+     "title": "Merge video and audio",
+     "score": 0.0
+    },
+    {
+     "index": 16,
+     "title": "Merge audio",
+     "score": 0.0
+    },
+    {
+     "index": 17,
+     "title": "Video",
+     "score": 0.0
+    },
+    {
+     "index": 18,
+     "title": "Multi\nline title ignored?",
+     "score": 0.0
+    },
+    {
+     "index": 19,
+     "title": "Compress to H.265",
+     "score": 0.0
+    },
+    {
+     "index": 20,
+     "title": "Clone shallow",
+     "score": 0.0
+    },
+    {
+     "index": 21,
+     "title": "Curl JSON POST",
+     "score": 0.0
+    },
+    {
+     "index": 22,
+     "title": "Kill by name",
+     "score": 0.0
+    }
+   ],
+   "groups": [
+    [
+     "Video",
+     [
+      0,
+      1,
+      2,
+      19
+     ]
+    ],
+    [
+     "Git",
+     [
+      3,
+      4,
+      5,
+      20
+     ]
+    ],
+    [
+     "Web",
+     [
+      6,
+      7,
+      8,
+      21
+     ]
+    ],
+    [
+     "System",
+     [
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      22
+     ]
+    ],
+    [
+     "Uncategorized",
+     [
+      15,
+      16,
+      17,
+      18
+     ]
+    ]
+   ]
+  },
+  {
+   "query": "   ",
+   "parsed": {
+    "tokens": [],
+    "tags": [],
+    "pattern": null,
+    "regex_flags": "",
+    "empty": true
+   },
+   "results": [
+    {
+     "index": 0,
+     "title": "Convert MP4 to GIF",
+     "score": 0.0
+    },
+    {
+     "index": 1,
+     "title": "Trim video",
+     "score": 0.0
+    },
+    {
+     "index": 2,
+     "title": "Extract audio",
+     "score": 0.0
+    },
+    {
+     "index": 3,
+     "title": "Undo last commit",
+     "score": 0.0
+    },
+    {
+     "index": 4,
+     "title": "Show branch graph",
+     "score": 0.0
+    },
+    {
+     "index": 5,
+     "title": "Stash with message",
+     "score": 0.0
+    },
+    {
+     "index": 6,
+     "title": "Rust documentation",
+     "score": 0.0
+    },
+    {
+     "index": 7,
+     "title": "MDN Web Docs",
+     "score": 0.0
+    },
+    {
+     "index": 8,
+     "title": "Open example site",
+     "score": 0.0
+    },
+    {
+     "index": 9,
+     "title": "Disk usage",
+     "score": 0.0
+    },
+    {
+     "index": 10,
+     "title": "List listening ports",
+     "score": 0.0
+    },
+    {
+     "index": 11,
+     "title": "Docker cleanup",
+     "score": 0.0
+    },
+    {
+     "index": 12,
+     "title": "Don't forget the backup",
+     "score": 0.0
+    },
+    {
+     "index": 13,
+     "title": "Café wifi reset",
+     "score": 0.0
+    },
+    {
+     "index": 14,
+     "title": "Path with slashes",
+     "score": 0.0
+    },
+    {
+     "index": 15,
+     "title": "Merge video and audio",
+     "score": 0.0
+    },
+    {
+     "index": 16,
+     "title": "Merge audio",
+     "score": 0.0
+    },
+    {
+     "index": 17,
+     "title": "Video",
+     "score": 0.0
+    },
+    {
+     "index": 18,
+     "title": "Multi\nline title ignored?",
+     "score": 0.0
+    },
+    {
+     "index": 19,
+     "title": "Compress to H.265",
+     "score": 0.0
+    },
+    {
+     "index": 20,
+     "title": "Clone shallow",
+     "score": 0.0
+    },
+    {
+     "index": 21,
+     "title": "Curl JSON POST",
+     "score": 0.0
+    },
+    {
+     "index": 22,
+     "title": "Kill by name",
+     "score": 0.0
+    }
+   ],
+   "groups": [
+    [
+     "Video",
+     [
+      0,
+      1,
+      2,
+      19
+     ]
+    ],
+    [
+     "Git",
+     [
+      3,
+      4,
+      5,
+      20
+     ]
+    ],
+    [
+     "Web",
+     [
+      6,
+      7,
+      8,
+      21
+     ]
+    ],
+    [
+     "System",
+     [
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      22
+     ]
+    ],
+    [
+     "Uncategorized",
+     [
+      15,
+      16,
+      17,
+      18
+     ]
+    ]
+   ]
+  },
+  {
+   "query": "ffmpeg",
+   "parsed": {
+    "tokens": [
+     "ffmpeg"
+    ],
+    "tags": [],
+    "pattern": null,
+    "regex_flags": "",
+    "empty": false
+   },
+   "results": [
+    {
+     "index": 0,
+     "title": "Convert MP4 to GIF",
+     "score": 70.0
+    },
+    {
+     "index": 1,
+     "title": "Trim video",
+     "score": 70.0
+    },
+    {
+     "index": 2,
+     "title": "Extract audio",
+     "score": 70.0
+    },
+    {
+     "index": 15,
+     "title": "Merge video and audio",
+     "score": 70.0
+    },
+    {
+     "index": 19,
+     "title": "Compress to H.265",
+     "score": 16.0
+    }
+   ],
+   "groups": [
+    [
+     "Video",
+     [
+      0,
+      1,
+      2,
+      19
+     ]
+    ],
+    [
+     "Uncategorized",
+     [
+      15
+     ]
+    ]
+   ]
+  },
+  {
+   "query": "FFMPEG",
+   "parsed": {
+    "tokens": [
+     "FFMPEG"
+    ],
+    "tags": [],
+    "pattern": null,
+    "regex_flags": "",
+    "empty": false
+   },
+   "results": [
+    {
+     "index": 0,
+     "title": "Convert MP4 to GIF",
+     "score": 70.0
+    },
+    {
+     "index": 1,
+     "title": "Trim video",
+     "score": 70.0
+    },
+    {
+     "index": 2,
+     "title": "Extract audio",
+     "score": 70.0
+    },
+    {
+     "index": 15,
+     "title": "Merge video and audio",
+     "score": 70.0
+    },
+    {
+     "index": 19,
+     "title": "Compress to H.265",
+     "score": 16.0
+    }
+   ],
+   "groups": [
+    [
+     "Video",
+     [
+      0,
+      1,
+      2,
+      19
+     ]
+    ],
+    [
+     "Uncategorized",
+     [
+      15
+     ]
+    ]
+   ]
+  },
+  {
+   "query": "merge",
+   "parsed": {
+    "tokens": [
+     "merge"
+    ],
+    "tags": [],
+    "pattern": null,
+    "regex_flags": "",
+    "empty": false
+   },
+   "results": [
+    {
+     "index": 15,
+     "title": "Merge video and audio",
+     "score": 80.0
+    },
+    {
+     "index": 16,
+     "title": "Merge audio",
+     "score": 80.0
+    },
+    {
+     "index": 17,
+     "title": "Video",
+     "score": 24.0
+    }
+   ],
+   "groups": [
+    [
+     "Uncategorized",
+     [
+      15,
+      16,
+      17
+     ]
+    ]
+   ]
+  },
+  {
+   "query": "video",
+   "parsed": {
+    "tokens": [
+     "video"
+    ],
+    "tags": [],
+    "pattern": null,
+    "regex_flags": "",
+    "empty": false
+   },
+   "results": [
+    {
+     "index": 17,
+     "title": "Video",
+     "score": 100.0
+    },
+    {
+     "index": 1,
+     "title": "Trim video",
+     "score": 80.0
+    },
+    {
+     "index": 15,
+     "title": "Merge video and audio",
+     "score": 80.0
+    },
+    {
+     "index": 0,
+     "title": "Convert MP4 to GIF",
+     "score": 45.0
+    },
+    {
+     "index": 2,
+     "title": "Extract audio",
+     "score": 45.0
+    },
+    {
+     "index": 19,
+     "title": "Compress to H.265",
+     "score": 45.0
+    }
+   ],
+   "groups": [
+    [
+     "Uncategorized",
+     [
+      17,
+      15
+     ]
+    ],
+    [
+     "Video",
+     [
+      1,
+      0,
+      2,
+      19
+     ]
+    ]
+   ]
+  },
+  {
+   "query": "merge video",
+   "parsed": {
+    "tokens": [
+     "merge",
+     "video"
+    ],
+    "tags": [],
+    "pattern": null,
+    "regex_flags": "",
+    "empty": false
+   },
+   "results": [
+    {
+     "index": 15,
+     "title": "Merge video and audio",
+     "score": 190.0
+    },
+    {
+     "index": 17,
+     "title": "Video",
+     "score": 124.0
+    }
+   ],
+   "groups": [
+    [
+     "Uncategorized",
+     [
+      15,
+      17
+     ]
+    ]
+   ]
+  },
+  {
+   "query": "video merge",
+   "parsed": {
+    "tokens": [
+     "video",
+     "merge"
+    ],
+    "tags": [],
+    "pattern": null,
+    "regex_flags": "",
+    "empty": false
+   },
+   "results": [
+    {
+     "index": 15,
+     "title": "Merge video and audio",
+     "score": 160.0
+    },
+    {
+     "index": 17,
+     "title": "Video",
+     "score": 124.0
+    }
+   ],
+   "groups": [
+    [
+     "Uncategorized",
+     [
+      15,
+      17
+     ]
+    ]
+   ]
+  },
+  {
+   "query": "\"merge video\"",
+   "parsed": {
+    "tokens": [
+     "merge video"
+    ],
+    "tags": [],
+    "pattern": null,
+    "regex_flags": "",
+    "empty": false
+   },
+   "results": [
+    {
+     "index": 15,
+     "title": "Merge video and audio",
+     "score": 80.0
+    }
+   ],
+   "groups": [
+    [
+     "Uncategorized",
+     [
+      15
+     ]
+    ]
+   ]
+  },
+  {
+   "query": "\"merge audio\"",
+   "parsed": {
+    "tokens": [
+     "merge audio"
+    ],
+    "tags": [],
+    "pattern": null,
+    "regex_flags": "",
+    "empty": false
+   },
+   "results": [
+    {
+     "index": 16,
+     "title": "Merge audio",
+     "score": 100.0
+    }
+   ],
+   "groups": [
+    [
+     "Uncategorized",
+     [
+      16
+     ]
+    ]
+   ]
+  },
+  {
+   "query": "audio mp3",
+   "parsed": {
+    "tokens": [
+     "audio",
+     "mp3"
+    ],
+    "tags": [],
+    "pattern": null,
+    "regex_flags": "",
+    "empty": false
+   },
+   "results": [
+    {
+     "index": 2,
+     "title": "Extract audio",
+     "score": 150.0
+    },
+    {
+     "index": 16,
+     "title": "Merge audio",
+     "score": 104.0
+    },
+    {
+     "index": 15,
+     "title": "Merge video and audio",
+     "score": 96.0
+    }
+   ],
+   "groups": [
+    [
+     "Video",
+     [
+      2
+     ]
+    ],
+    [
+     "Uncategorized",
+     [
+      16,
+      15
+     ]
+    ]
+   ]
+  },
+  {
+   "query": "gif",
+   "parsed": {
+    "tokens": [
+     "gif"
+    ],
+    "tags": [],
+    "pattern": null,
+    "regex_flags": "",
+    "empty": false
+   },
+   "results": [
+    {
+     "index": 0,
+     "title": "Convert MP4 to GIF",
+     "score": 80.0
+    }
+   ],
+   "groups": [
+    [
+     "Video",
+     [
+      0
+     ]
+    ]
+   ]
+  },
+  {
+   "query": "gi",
+   "parsed": {
+    "tokens": [
+     "gi"
+    ],
+    "tags": [],
+    "pattern": null,
+    "regex_flags": "",
+    "empty": false
+   },
+   "results": [
+    {
+     "index": 0,
+     "title": "Convert MP4 to GIF",
+     "score": 80.0
+    },
+    {
+     "index": 3,
+     "title": "Undo last commit",
+     "score": 56.0
+    },
+    {
+     "index": 4,
+     "title": "Show branch graph",
+     "score": 56.0
+    },
+    {
+     "index": 5,
+     "title": "Stash with message",
+     "score": 56.0
+    },
+    {
+     "index": 20,
+     "title": "Clone shallow",
+     "score": 56.0
+    }
+   ],
+   "groups": [
+    [
+     "Video",
+     [
+      0
+     ]
+    ],
+    [
+     "Git",
+     [
+      3,
+      4,
+      5,
+      20
+     ]
+    ]
+   ]
+  },
+  {
+   "query": "convert gif",
+   "parsed": {
+    "tokens": [
+     "convert",
+     "gif"
+    ],
+    "tags": [],
+    "pattern": null,
+    "regex_flags": "",
+    "empty": false
+   },
+   "results": [
+    {
+     "index": 0,
+     "title": "Convert MP4 to GIF",
+     "score": 160.0
+    }
+   ],
+   "groups": [
+    [
+     "Video",
+     [
+      0
+     ]
+    ]
+   ]
+  },
+  {
+   "query": "git",
+   "parsed": {
+    "tokens": [
+     "git"
+    ],
+    "tags": [],
+    "pattern": null,
+    "regex_flags": "",
+    "empty": false
+   },
+   "results": [
+    {
+     "index": 3,
+     "title": "Undo last commit",
+     "score": 70.0
+    },
+    {
+     "index": 4,
+     "title": "Show branch graph",
+     "score": 70.0
+    },
+    {
+     "index": 5,
+     "title": "Stash with message",
+     "score": 70.0
+    },
+    {
+     "index": 20,
+     "title": "Clone shallow",
+     "score": 70.0
+    }
+   ],
+   "groups": [
+    [
+     "Git",
+     [
+      3,
+      4,
+      5,
+      20
+     ]
+    ]
+   ]
+  },
+  {
+   "query": "git reset",
+   "parsed": {
+    "tokens": [
+     "git",
+     "reset"
+    ],
+    "tags": [],
+    "pattern": null,
+    "regex_flags": "",
+    "empty": false
+   },
+   "results": [
+    {
+     "index": 3,
+     "title": "Undo last commit",
+     "score": 140.0
+    }
+   ],
+   "groups": [
+    [
+     "Git",
+     [
+      3
+     ]
+    ]
+   ]
+  },
+  {
+   "query": "docker",
+   "parsed": {
+    "tokens": [
+     "docker"
+    ],
+    "tags": [],
+    "pattern": null,
+    "regex_flags": "",
+    "empty": false
+   },
+   "results": [
+    {
+     "index": 11,
+     "title": "Docker cleanup",
+     "score": 80.0
+    }
+   ],
+   "groups": [
+    [
+     "System",
+     [
+      11
+     ]
+    ]
+   ]
+  },
+  {
+   "query": "dock",
+   "parsed": {
+    "tokens": [
+     "dock"
+    ],
+    "tags": [],
+    "pattern": null,
+    "regex_flags": "",
+    "empty": false
+   },
+   "results": [
+    {
+     "index": 11,
+     "title": "Docker cleanup",
+     "score": 80.0
+    }
+   ],
+   "groups": [
+    [
+     "System",
+     [
+      11
+     ]
+    ]
+   ]
+  },
+  {
+   "query": "ffmpge",
+   "parsed": {
+    "tokens": [
+     "ffmpge"
+    ],
+    "tags": [],
+    "pattern": null,
+    "regex_flags": "",
+    "empty": false
+   },
+   "results": [
+    {
+     "index": 0,
+     "title": "Convert MP4 to GIF",
+     "score": 15.4
+    },
+    {
+     "index": 1,
+     "title": "Trim video",
+     "score": 15.4
+    },
+    {
+     "index": 2,
+     "title": "Extract audio",
+     "score": 15.4
+    },
+    {
+     "index": 15,
+     "title": "Merge video and audio",
+     "score": 15.4
+    }
+   ],
+   "groups": [
+    [
+     "Video",
+     [
+      0,
+      1,
+      2
+     ]
+    ],
+    [
+     "Uncategorized",
+     [
+      15
+     ]
+    ]
+   ]
+  },
+  {
+   "query": "dokcer",
+   "parsed": {
+    "tokens": [
+     "dokcer"
+    ],
+    "tags": [],
+    "pattern": null,
+    "regex_flags": "",
+    "empty": false
+   },
+   "results": [
+    {
+     "index": 11,
+     "title": "Docker cleanup",
+     "score": 22.0
+    }
+   ],
+   "groups": [
+    [
+     "System",
+     [
+      11
+     ]
+    ]
+   ]
+  },
+  {
+   "query": "stahs",
+   "parsed": {
+    "tokens": [
+     "stahs"
+    ],
+    "tags": [],
+    "pattern": null,
+    "regex_flags": "",
+    "empty": false
+   },
+   "results": [],
+   "groups": []
+  },
+  {
+   "query": "clone",
+   "parsed": {
+    "tokens": [
+     "clone"
+    ],
+    "tags": [],
+    "pattern": null,
+    "regex_flags": "",
+    "empty": false
+   },
+   "results": [
+    {
+     "index": 20,
+     "title": "Clone shallow",
+     "score": 80.0
+    }
+   ],
+   "groups": [
+    [
+     "Git",
+     [
+      20
+     ]
+    ]
+   ]
+  },
+  {
+   "query": "don't",
+   "parsed": {
+    "tokens": [
+     "don't"
+    ],
+    "tags": [],
+    "pattern": null,
+    "regex_flags": "",
+    "empty": false
+   },
+   "results": [
+    {
+     "index": 12,
+     "title": "Don't forget the backup",
+     "score": 80.0
+    }
+   ],
+   "groups": [
+    [
+     "System",
+     [
+      12
+     ]
+    ]
+   ]
+  },
+  {
+   "query": "dont",
+   "parsed": {
+    "tokens": [
+     "dont"
+    ],
+    "tags": [],
+    "pattern": null,
+    "regex_flags": "",
+    "empty": false
+   },
+   "results": [
+    {
+     "index": 12,
+     "title": "Don't forget the backup",
+     "score": 22.0
+    }
+   ],
+   "groups": [
+    [
+     "System",
+     [
+      12
+     ]
+    ]
+   ]
+  },
+  {
+   "query": "it's",
+   "parsed": {
+    "tokens": [
+     "it's"
+    ],
+    "tags": [],
+    "pattern": null,
+    "regex_flags": "",
+    "empty": false
+   },
+   "results": [
+    {
+     "index": 12,
+     "title": "Don't forget the backup",
+     "score": 8.0
+    }
+   ],
+   "groups": [
+    [
+     "System",
+     [
+      12
+     ]
+    ]
+   ]
+  },
+  {
+   "query": "café",
+   "parsed": {
+    "tokens": [
+     "café"
+    ],
+    "tags": [],
+    "pattern": null,
+    "regex_flags": "",
+    "empty": false
+   },
+   "results": [
+    {
+     "index": 13,
+     "title": "Café wifi reset",
+     "score": 80.0
+    }
+   ],
+   "groups": [
+    [
+     "System",
+     [
+      13
+     ]
+    ]
+   ]
+  },
+  {
+   "query": "cafe",
+   "parsed": {
+    "tokens": [
+     "cafe"
+    ],
+    "tags": [],
+    "pattern": null,
+    "regex_flags": "",
+    "empty": false
+   },
+   "results": [],
+   "groups": []
+  },
+  {
+   "query": "résumé",
+   "parsed": {
+    "tokens": [
+     "résumé"
+    ],
+    "tags": [],
+    "pattern": null,
+    "regex_flags": "",
+    "empty": false
+   },
+   "results": [
+    {
+     "index": 13,
+     "title": "Café wifi reset",
+     "score": 8.0
+    }
+   ],
+   "groups": [
+    [
+     "System",
+     [
+      13
+     ]
+    ]
+   ]
+  },
+  {
+   "query": "rsync backup",
+   "parsed": {
+    "tokens": [
+     "rsync",
+     "backup"
+    ],
+    "tags": [],
+    "pattern": null,
+    "regex_flags": "",
+    "empty": false
+   },
+   "results": [
+    {
+     "index": 12,
+     "title": "Don't forget the backup",
+     "score": 150.0
+    }
+   ],
+   "groups": [
+    [
+     "System",
+     [
+      12
+     ]
+    ]
+   ]
+  },
+  {
+   "query": "tag:ffmpeg",
+   "parsed": {
+    "tokens": [],
+    "tags": [
+     "ffmpeg"
+    ],
+    "pattern": null,
+    "regex_flags": "",
+    "empty": false
+   },
+   "results": [
+    {
+     "index": 0,
+     "title": "Convert MP4 to GIF",
+     "score": 10.0
+    },
+    {
+     "index": 1,
+     "title": "Trim video",
+     "score": 10.0
+    },
+    {
+     "index": 2,
+     "title": "Extract audio",
+     "score": 10.0
+    },
+    {
+     "index": 15,
+     "title": "Merge video and audio",
+     "score": 10.0
+    }
+   ],
+   "groups": [
+    [
+     "Video",
+     [
+      0,
+      1,
+      2
+     ]
+    ],
+    [
+     "Uncategorized",
+     [
+      15
+     ]
+    ]
+   ]
+  },
+  {
+   "query": "tag:FFMPEG",
+   "parsed": {
+    "tokens": [],
+    "tags": [
+     "ffmpeg"
+    ],
+    "pattern": null,
+    "regex_flags": "",
+    "empty": false
+   },
+   "results": [
+    {
+     "index": 0,
+     "title": "Convert MP4 to GIF",
+     "score": 10.0
+    },
+    {
+     "index": 1,
+     "title": "Trim video",
+     "score": 10.0
+    },
+    {
+     "index": 2,
+     "title": "Extract audio",
+     "score": 10.0
+    },
+    {
+     "index": 15,
+     "title": "Merge video and audio",
+     "score": 10.0
+    }
+   ],
+   "groups": [
+    [
+     "Video",
+     [
+      0,
+      1,
+      2
+     ]
+    ],
+    [
+     "Uncategorized",
+     [
+      15
+     ]
+    ]
+   ]
+  },
+  {
+   "query": "tag:git",
+   "parsed": {
+    "tokens": [],
+    "tags": [
+     "git"
+    ],
+    "pattern": null,
+    "regex_flags": "",
+    "empty": false
+   },
+   "results": [
+    {
+     "index": 3,
+     "title": "Undo last commit",
+     "score": 10.0
+    },
+    {
+     "index": 4,
+     "title": "Show branch graph",
+     "score": 10.0
+    },
+    {
+     "index": 5,
+     "title": "Stash with message",
+     "score": 10.0
+    },
+    {
+     "index": 20,
+     "title": "Clone shallow",
+     "score": 10.0
+    }
+   ],
+   "groups": [
+    [
+     "Git",
+     [
+      3,
+      4,
+      5,
+      20
+     ]
+    ]
+   ]
+  },
+  {
+   "query": "tag:git undo",
+   "parsed": {
+    "tokens": [
+     "undo"
+    ],
+    "tags": [
+     "git"
+    ],
+    "pattern": null,
+    "regex_flags": "",
+    "empty": false
+   },
+   "results": [
+    {
+     "index": 3,
+     "title": "Undo last commit",
+     "score": 90.0
+    }
+   ],
+   "groups": [
+    [
+     "Git",
+     [
+      3
+     ]
+    ]
+   ]
+  },
+  {
+   "query": "tag:ffmpge",
+   "parsed": {
+    "tokens": [],
+    "tags": [
+     "ffmpge"
+    ],
+    "pattern": null,
+    "regex_flags": "",
+    "empty": false
+   },
+   "results": [
+    {
+     "index": 0,
+     "title": "Convert MP4 to GIF",
+     "score": 10.0
+    },
+    {
+     "index": 1,
+     "title": "Trim video",
+     "score": 10.0
+    },
+    {
+     "index": 2,
+     "title": "Extract audio",
+     "score": 10.0
+    },
+    {
+     "index": 15,
+     "title": "Merge video and audio",
+     "score": 10.0
+    }
+   ],
+   "groups": [
+    [
+     "Video",
+     [
+      0,
+      1,
+      2
+     ]
+    ],
+    [
+     "Uncategorized",
+     [
+      15
+     ]
+    ]
+   ]
+  },
+  {
+   "query": "tag:nope",
+   "parsed": {
+    "tokens": [],
+    "tags": [
+     "nope"
+    ],
+    "pattern": null,
+    "regex_flags": "",
+    "empty": false
+   },
+   "results": [],
+   "groups": []
+  },
+  {
+   "query": "tag:\"audio files\"",
+   "parsed": {
+    "tokens": [],
+    "tags": [
+     "audio files"
+    ],
+    "pattern": null,
+    "regex_flags": "",
+    "empty": false
+   },
+   "results": [],
+   "groups": []
+  },
+  {
+   "query": "tag:",
+   "parsed": {
+    "tokens": [
+     "tag:"
+    ],
+    "tags": [],
+    "pattern": null,
+    "regex_flags": "",
+    "empty": false
+   },
+   "results": [],
+   "groups": []
+  },
+  {
+   "query": "TAG:docker",
+   "parsed": {
+    "tokens": [],
+    "tags": [
+     "docker"
+    ],
+    "pattern": null,
+    "regex_flags": "",
+    "empty": false
+   },
+   "results": [
+    {
+     "index": 11,
+     "title": "Docker cleanup",
+     "score": 10.0
+    }
+   ],
+   "groups": [
+    [
+     "System",
+     [
+      11
+     ]
+    ]
+   ]
+  },
+  {
+   "query": "tag:git tag:stash",
+   "parsed": {
+    "tokens": [],
+    "tags": [
+     "git",
+     "stash"
+    ],
+    "pattern": null,
+    "regex_flags": "",
+    "empty": false
+   },
+   "results": [
+    {
+     "index": 5,
+     "title": "Stash with message",
+     "score": 20.0
+    }
+   ],
+   "groups": [
+    [
+     "Git",
+     [
+      5
+     ]
+    ]
+   ]
+  },
+  {
+   "query": "tag:git log",
+   "parsed": {
+    "tokens": [
+     "log"
+    ],
+    "tags": [
+     "git"
+    ],
+    "pattern": null,
+    "regex_flags": "",
+    "empty": false
+   },
+   "results": [
+    {
+     "index": 4,
+     "title": "Show branch graph",
+     "score": 80.0
+    }
+   ],
+   "groups": [
+    [
+     "Git",
+     [
+      4
+     ]
+    ]
+   ]
+  },
+  {
+   "query": "re:^git",
+   "parsed": {
+    "tokens": [],
+    "tags": [],
+    "pattern": "^git",
+    "regex_flags": "",
+    "empty": false
+   },
+   "results": [
+    {
+     "index": 3,
+     "title": "Undo last commit",
+     "score": 54.0
+    },
+    {
+     "index": 4,
+     "title": "Show branch graph",
+     "score": 54.0
+    },
+    {
+     "index": 20,
+     "title": "Clone shallow",
+     "score": 54.0
+    },
+    {
+     "index": 5,
+     "title": "Stash with message",
+     "score": 12.0
+    }
+   ],
+   "groups": [
+    [
+     "Git",
+     [
+      3,
+      4,
+      20,
+      5
+     ]
+    ]
+   ]
+  },
+  {
+   "query": "re:ffmpeg.*mp4",
+   "parsed": {
+    "tokens": [],
+    "tags": [],
+    "pattern": "ffmpeg.*mp4",
+    "regex_flags": "",
+    "empty": false
+   },
+   "results": [
+    {
+     "index": 0,
+     "title": "Convert MP4 to GIF",
+     "score": 12.0
+    },
+    {
+     "index": 1,
+     "title": "Trim video",
+     "score": 12.0
+    },
+    {
+     "index": 2,
+     "title": "Extract audio",
+     "score": 12.0
+    },
+    {
+     "index": 15,
+     "title": "Merge video and audio",
+     "score": 12.0
+    },
+    {
+     "index": 19,
+     "title": "Compress to H.265",
+     "score": 12.0
+    }
+   ],
+   "groups": [
+    [
+     "Video",
+     [
+      0,
+      1,
+      2,
+      19
+     ]
+    ],
+    [
+     "Uncategorized",
+     [
+      15
+     ]
+    ]
+   ]
+  },
+  {
+   "query": "re:\\bdocker\\b",
+   "parsed": {
+    "tokens": [],
+    "tags": [],
+    "pattern": "\\bdocker\\b",
+    "regex_flags": "",
+    "empty": false
+   },
+   "results": [
+    {
+     "index": 11,
+     "title": "Docker cleanup",
+     "score": 54.0
+    }
+   ],
+   "groups": [
+    [
+     "System",
+     [
+      11
+     ]
+    ]
+   ]
+  },
+  {
+   "query": "re:GIT",
+   "parsed": {
+    "tokens": [],
+    "tags": [],
+    "pattern": "GIT",
+    "regex_flags": "",
+    "empty": false
+   },
+   "results": [],
+   "groups": []
+  },
+  {
+   "query": "re:(?i)git",
+   "parsed": {
+    "tokens": [],
+    "tags": [],
+    "pattern": "(?i)git",
+    "regex_flags": "i",
+    "empty": false
+   },
+   "results": [
+    {
+     "index": 5,
+     "title": "Stash with message",
+     "score": 87.0
+    },
+    {
+     "index": 3,
+     "title": "Undo last commit",
+     "score": 81.0
+    },
+    {
+     "index": 4,
+     "title": "Show branch graph",
+     "score": 81.0
+    },
+    {
+     "index": 20,
+     "title": "Clone shallow",
+     "score": 81.0
+    }
+   ],
+   "groups": [
+    [
+     "Git",
+     [
+      5,
+      3,
+      4,
+      20
+     ]
+    ]
+   ]
+  },
+  {
+   "query": "/git/",
+   "parsed": {
+    "tokens": [],
+    "tags": [],
+    "pattern": "git",
+    "regex_flags": "",
+    "empty": false
+   },
+   "results": [
+    {
+     "index": 3,
+     "title": "Undo last commit",
+     "score": 54.0
+    },
+    {
+     "index": 4,
+     "title": "Show branch graph",
+     "score": 54.0
+    },
+    {
+     "index": 20,
+     "title": "Clone shallow",
+     "score": 54.0
+    },
+    {
+     "index": 5,
+     "title": "Stash with message",
+     "score": 18.0
+    }
+   ],
+   "groups": [
+    [
+     "Git",
+     [
+      3,
+      4,
+      20,
+      5
+     ]
+    ]
+   ]
+  },
+  {
+   "query": "/GIT/i",
+   "parsed": {
+    "tokens": [],
+    "tags": [],
+    "pattern": "GIT",
+    "regex_flags": "i",
+    "empty": false
+   },
+   "results": [
+    {
+     "index": 5,
+     "title": "Stash with message",
+     "score": 87.0
+    },
+    {
+     "index": 3,
+     "title": "Undo last commit",
+     "score": 81.0
+    },
+    {
+     "index": 4,
+     "title": "Show branch graph",
+     "score": 81.0
+    },
+    {
+     "index": 20,
+     "title": "Clone shallow",
+     "score": 81.0
+    }
+   ],
+   "groups": [
+    [
+     "Git",
+     [
+      5,
+      3,
+      4,
+      20
+     ]
+    ]
+   ]
+  },
+  {
+   "query": "/^merge/i",
+   "parsed": {
+    "tokens": [],
+    "tags": [],
+    "pattern": "^merge",
+    "regex_flags": "i",
+    "empty": false
+   },
+   "results": [
+    {
+     "index": 15,
+     "title": "Merge video and audio",
+     "score": 122.0
+    },
+    {
+     "index": 16,
+     "title": "Merge audio",
+     "score": 122.0
+    },
+    {
+     "index": 17,
+     "title": "Video",
+     "score": 18.0
+    }
+   ],
+   "groups": [
+    [
+     "Uncategorized",
+     [
+      15,
+      16,
+      17
+     ]
+    ]
+   ]
+  },
+  {
+   "query": "/ffmpeg.*gif/",
+   "parsed": {
+    "tokens": [],
+    "tags": [],
+    "pattern": "ffmpeg.*gif",
+    "regex_flags": "",
+    "empty": false
+   },
+   "results": [
+    {
+     "index": 0,
+     "title": "Convert MP4 to GIF",
+     "score": 54.0
+    }
+   ],
+   "groups": [
+    [
+     "Video",
+     [
+      0
+     ]
+    ]
+   ]
+  },
+  {
+   "query": "/a.b/s",
+   "parsed": {
+    "tokens": [],
+    "tags": [],
+    "pattern": "a.b",
+    "regex_flags": "s",
+    "empty": false
+   },
+   "results": [],
+   "groups": []
+  },
+  {
+   "query": "/^Git$/m",
+   "parsed": {
+    "tokens": [],
+    "tags": [],
+    "pattern": "^Git$",
+    "regex_flags": "m",
+    "empty": false
+   },
+   "results": [
+    {
+     "index": 3,
+     "title": "Undo last commit",
+     "score": 27.0
+    },
+    {
+     "index": 4,
+     "title": "Show branch graph",
+     "score": 27.0
+    },
+    {
+     "index": 5,
+     "title": "Stash with message",
+     "score": 27.0
+    },
+    {
+     "index": 20,
+     "title": "Clone shallow",
+     "score": 27.0
+    }
+   ],
+   "groups": [
+    [
+     "Git",
+     [
+      3,
+      4,
+      5,
+      20
+     ]
+    ]
+   ]
+  },
+  {
+   "query": "/ f f m p e g /x",
+   "parsed": {
+    "tokens": [],
+    "tags": [],
+    "pattern": " f f m p e g ",
+    "regex_flags": "x",
+    "empty": false
+   },
+   "results": [
+    {
+     "index": 0,
+     "title": "Convert MP4 to GIF",
+     "score": 54.0
+    },
+    {
+     "index": 1,
+     "title": "Trim video",
+     "score": 54.0
+    },
+    {
+     "index": 15,
+     "title": "Merge video and audio",
+     "score": 54.0
+    },
+    {
+     "index": 2,
+     "title": "Extract audio",
+     "score": 12.0
+    },
+    {
+     "index": 19,
+     "title": "Compress to H.265",
+     "score": 12.0
+    }
+   ],
+   "groups": [
+    [
+     "Video",
+     [
+      0,
+      1,
+      2,
+      19
+     ]
+    ],
+    [
+     "Uncategorized",
+     [
+      15
+     ]
+    ]
+   ]
+  },
+  {
+   "query": "re:(",
+   "parsed": {
+    "tokens": [
+     "("
+    ],
+    "tags": [],
+    "pattern": null,
+    "regex_flags": "",
+    "empty": false
+   },
+   "results": [],
+   "groups": []
+  },
+  {
+   "query": "re:[",
+   "parsed": {
+    "tokens": [
+     "["
+    ],
+    "tags": [],
+    "pattern": null,
+    "regex_flags": "",
+    "empty": false
+   },
+   "results": [],
+   "groups": []
+  },
+  {
+   "query": "/home/file",
+   "parsed": {
+    "tokens": [
+     "/home/file"
+    ],
+    "tags": [],
+    "pattern": null,
+    "regex_flags": "",
+    "empty": false
+   },
+   "results": [],
+   "groups": []
+  },
+  {
+   "query": "/home/user/.config/app/settings.json",
+   "parsed": {
+    "tokens": [
+     "/home/user/.config/app/settings.json"
+    ],
+    "tags": [],
+    "pattern": null,
+    "regex_flags": "",
+    "empty": false
+   },
+   "results": [
+    {
+     "index": 14,
+     "title": "Path with slashes",
+     "score": 20.0
+    }
+   ],
+   "groups": [
+    [
+     "System",
+     [
+      14
+     ]
+    ]
+   ]
+  },
+  {
+   "query": "re:",
+   "parsed": {
+    "tokens": [],
+    "tags": [],
+    "pattern": null,
+    "regex_flags": "",
+    "empty": true
+   },
+   "results": [
+    {
+     "index": 0,
+     "title": "Convert MP4 to GIF",
+     "score": 0.0
+    },
+    {
+     "index": 1,
+     "title": "Trim video",
+     "score": 0.0
+    },
+    {
+     "index": 2,
+     "title": "Extract audio",
+     "score": 0.0
+    },
+    {
+     "index": 3,
+     "title": "Undo last commit",
+     "score": 0.0
+    },
+    {
+     "index": 4,
+     "title": "Show branch graph",
+     "score": 0.0
+    },
+    {
+     "index": 5,
+     "title": "Stash with message",
+     "score": 0.0
+    },
+    {
+     "index": 6,
+     "title": "Rust documentation",
+     "score": 0.0
+    },
+    {
+     "index": 7,
+     "title": "MDN Web Docs",
+     "score": 0.0
+    },
+    {
+     "index": 8,
+     "title": "Open example site",
+     "score": 0.0
+    },
+    {
+     "index": 9,
+     "title": "Disk usage",
+     "score": 0.0
+    },
+    {
+     "index": 10,
+     "title": "List listening ports",
+     "score": 0.0
+    },
+    {
+     "index": 11,
+     "title": "Docker cleanup",
+     "score": 0.0
+    },
+    {
+     "index": 12,
+     "title": "Don't forget the backup",
+     "score": 0.0
+    },
+    {
+     "index": 13,
+     "title": "Café wifi reset",
+     "score": 0.0
+    },
+    {
+     "index": 14,
+     "title": "Path with slashes",
+     "score": 0.0
+    },
+    {
+     "index": 15,
+     "title": "Merge video and audio",
+     "score": 0.0
+    },
+    {
+     "index": 16,
+     "title": "Merge audio",
+     "score": 0.0
+    },
+    {
+     "index": 17,
+     "title": "Video",
+     "score": 0.0
+    },
+    {
+     "index": 18,
+     "title": "Multi\nline title ignored?",
+     "score": 0.0
+    },
+    {
+     "index": 19,
+     "title": "Compress to H.265",
+     "score": 0.0
+    },
+    {
+     "index": 20,
+     "title": "Clone shallow",
+     "score": 0.0
+    },
+    {
+     "index": 21,
+     "title": "Curl JSON POST",
+     "score": 0.0
+    },
+    {
+     "index": 22,
+     "title": "Kill by name",
+     "score": 0.0
+    }
+   ],
+   "groups": [
+    [
+     "Video",
+     [
+      0,
+      1,
+      2,
+      19
+     ]
+    ],
+    [
+     "Git",
+     [
+      3,
+      4,
+      5,
+      20
+     ]
+    ],
+    [
+     "Web",
+     [
+      6,
+      7,
+      8,
+      21
+     ]
+    ],
+    [
+     "System",
+     [
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      22
+     ]
+    ],
+    [
+     "Uncategorized",
+     [
+      15,
+      16,
+      17,
+      18
+     ]
+    ]
+   ]
+  },
+  {
+   "query": "re: ",
+   "parsed": {
+    "tokens": [],
+    "tags": [],
+    "pattern": null,
+    "regex_flags": "",
+    "empty": true
+   },
+   "results": [
+    {
+     "index": 0,
+     "title": "Convert MP4 to GIF",
+     "score": 0.0
+    },
+    {
+     "index": 1,
+     "title": "Trim video",
+     "score": 0.0
+    },
+    {
+     "index": 2,
+     "title": "Extract audio",
+     "score": 0.0
+    },
+    {
+     "index": 3,
+     "title": "Undo last commit",
+     "score": 0.0
+    },
+    {
+     "index": 4,
+     "title": "Show branch graph",
+     "score": 0.0
+    },
+    {
+     "index": 5,
+     "title": "Stash with message",
+     "score": 0.0
+    },
+    {
+     "index": 6,
+     "title": "Rust documentation",
+     "score": 0.0
+    },
+    {
+     "index": 7,
+     "title": "MDN Web Docs",
+     "score": 0.0
+    },
+    {
+     "index": 8,
+     "title": "Open example site",
+     "score": 0.0
+    },
+    {
+     "index": 9,
+     "title": "Disk usage",
+     "score": 0.0
+    },
+    {
+     "index": 10,
+     "title": "List listening ports",
+     "score": 0.0
+    },
+    {
+     "index": 11,
+     "title": "Docker cleanup",
+     "score": 0.0
+    },
+    {
+     "index": 12,
+     "title": "Don't forget the backup",
+     "score": 0.0
+    },
+    {
+     "index": 13,
+     "title": "Café wifi reset",
+     "score": 0.0
+    },
+    {
+     "index": 14,
+     "title": "Path with slashes",
+     "score": 0.0
+    },
+    {
+     "index": 15,
+     "title": "Merge video and audio",
+     "score": 0.0
+    },
+    {
+     "index": 16,
+     "title": "Merge audio",
+     "score": 0.0
+    },
+    {
+     "index": 17,
+     "title": "Video",
+     "score": 0.0
+    },
+    {
+     "index": 18,
+     "title": "Multi\nline title ignored?",
+     "score": 0.0
+    },
+    {
+     "index": 19,
+     "title": "Compress to H.265",
+     "score": 0.0
+    },
+    {
+     "index": 20,
+     "title": "Clone shallow",
+     "score": 0.0
+    },
+    {
+     "index": 21,
+     "title": "Curl JSON POST",
+     "score": 0.0
+    },
+    {
+     "index": 22,
+     "title": "Kill by name",
+     "score": 0.0
+    }
+   ],
+   "groups": [
+    [
+     "Video",
+     [
+      0,
+      1,
+      2,
+      19
+     ]
+    ],
+    [
+     "Git",
+     [
+      3,
+      4,
+      5,
+      20
+     ]
+    ],
+    [
+     "Web",
+     [
+      6,
+      7,
+      8,
+      21
+     ]
+    ],
+    [
+     "System",
+     [
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      22
+     ]
+    ],
+    [
+     "Uncategorized",
+     [
+      15,
+      16,
+      17,
+      18
+     ]
+    ]
+   ]
+  },
+  {
+   "query": "//",
+   "parsed": {
+    "tokens": [
+     "//"
+    ],
+    "tags": [],
+    "pattern": null,
+    "regex_flags": "",
+    "empty": false
+   },
+   "results": [
+    {
+     "index": 6,
+     "title": "Rust documentation",
+     "score": 16.0
+    },
+    {
+     "index": 7,
+     "title": "MDN Web Docs",
+     "score": 16.0
+    },
+    {
+     "index": 21,
+     "title": "Curl JSON POST",
+     "score": 16.0
+    }
+   ],
+   "groups": [
+    [
+     "Web",
+     [
+      6,
+      7,
+      21
+     ]
+    ]
+   ]
+  },
+  {
+   "query": "/foo/I",
+   "parsed": {
+    "tokens": [
+     "/foo/I"
+    ],
+    "tags": [],
+    "pattern": null,
+    "regex_flags": "",
+    "empty": false
+   },
+   "results": [],
+   "groups": []
+  },
+  {
+   "query": "/foo/z",
+   "parsed": {
+    "tokens": [
+     "/foo/z"
+    ],
+    "tags": [],
+    "pattern": null,
+    "regex_flags": "",
+    "empty": false
+   },
+   "results": [],
+   "groups": []
+  },
+  {
+   "query": "re:^$",
+   "parsed": {
+    "tokens": [],
+    "tags": [],
+    "pattern": "^$",
+    "regex_flags": "",
+    "empty": false
+   },
+   "results": [
+    {
+     "index": 8,
+     "title": "Open example site",
+     "score": 72.0
+    },
+    {
+     "index": 17,
+     "title": "Video",
+     "score": 60.0
+    },
+    {
+     "index": 1,
+     "title": "Trim video",
+     "score": 6.0
+    },
+    {
+     "index": 4,
+     "title": "Show branch graph",
+     "score": 6.0
+    },
+    {
+     "index": 6,
+     "title": "Rust documentation",
+     "score": 6.0
+    },
+    {
+     "index": 14,
+     "title": "Path with slashes",
+     "score": 6.0
+    },
+    {
+     "index": 16,
+     "title": "Merge audio",
+     "score": 6.0
+    },
+    {
+     "index": 21,
+     "title": "Curl JSON POST",
+     "score": 6.0
+    }
+   ],
+   "groups": [
+    [
+     "Web",
+     [
+      8,
+      6,
+      21
+     ]
+    ],
+    [
+     "Uncategorized",
+     [
+      17,
+      16
+     ]
+    ],
+    [
+     "Video",
+     [
+      1
+     ]
+    ],
+    [
+     "Git",
+     [
+      4
+     ]
+    ],
+    [
+     "System",
+     [
+      14
+     ]
+    ]
+   ]
+  },
+  {
+   "query": "re:\\d+",
+   "parsed": {
+    "tokens": [],
+    "tags": [],
+    "pattern": "\\d+",
+    "regex_flags": "",
+    "empty": false
+   },
+   "results": [
+    {
+     "index": 19,
+     "title": "Compress to H.265",
+     "score": 134.0
+    },
+    {
+     "index": 0,
+     "title": "Convert MP4 to GIF",
+     "score": 92.0
+    },
+    {
+     "index": 2,
+     "title": "Extract audio",
+     "score": 78.0
+    },
+    {
+     "index": 16,
+     "title": "Merge audio",
+     "score": 30.0
+    },
+    {
+     "index": 1,
+     "title": "Trim video",
+     "score": 12.0
+    },
+    {
+     "index": 3,
+     "title": "Undo last commit",
+     "score": 12.0
+    },
+    {
+     "index": 9,
+     "title": "Disk usage",
+     "score": 12.0
+    },
+    {
+     "index": 15,
+     "title": "Merge video and audio",
+     "score": 12.0
+    },
+    {
+     "index": 20,
+     "title": "Clone shallow",
+     "score": 12.0
+    },
+    {
+     "index": 21,
+     "title": "Curl JSON POST",
+     "score": 12.0
+    },
+    {
+     "index": 22,
+     "title": "Kill by name",
+     "score": 6.0
+    }
+   ],
+   "groups": [
+    [
+     "Video",
+     [
+      19,
+      0,
+      2,
+      1
+     ]
+    ],
+    [
+     "Uncategorized",
+     [
+      16,
+      15
+     ]
+    ],
+    [
+     "Git",
+     [
+      3,
+      20
+     ]
+    ],
+    [
+     "System",
+     [
+      9,
+      22
+     ]
+    ],
+    [
+     "Web",
+     [
+      21
+     ]
+    ]
+   ]
+  },
+  {
+   "query": "re:^Undo",
+   "parsed": {
+    "tokens": [],
+    "tags": [],
+    "pattern": "^Undo",
+    "regex_flags": "",
+    "empty": false
+   },
+   "results": [
+    {
+     "index": 3,
+     "title": "Undo last commit",
+     "score": 80.0
+    }
+   ],
+   "groups": [
+    [
+     "Git",
+     [
+      3
+     ]
+    ]
+   ]
+  },
+  {
+   "query": "re:docker tag:docker",
+   "parsed": {
+    "tokens": [],
+    "tags": [
+     "docker"
+    ],
+    "pattern": "docker",
+    "regex_flags": "",
+    "empty": false
+   },
+   "results": [
+    {
+     "index": 11,
+     "title": "Docker cleanup",
+     "score": 64.0
+    }
+   ],
+   "groups": [
+    [
+     "System",
+     [
+      11
+     ]
+    ]
+   ]
+  },
+  {
+   "query": "re:git tag:git",
+   "parsed": {
+    "tokens": [],
+    "tags": [
+     "git"
+    ],
+    "pattern": "git",
+    "regex_flags": "",
+    "empty": false
+   },
+   "results": [
+    {
+     "index": 3,
+     "title": "Undo last commit",
+     "score": 64.0
+    },
+    {
+     "index": 4,
+     "title": "Show branch graph",
+     "score": 64.0
+    },
+    {
+     "index": 20,
+     "title": "Clone shallow",
+     "score": 64.0
+    },
+    {
+     "index": 5,
+     "title": "Stash with message",
+     "score": 28.0
+    }
+   ],
+   "groups": [
+    [
+     "Git",
+     [
+      3,
+      4,
+      20,
+      5
+     ]
+    ]
+   ]
+  },
+  {
+   "query": "/git/ undo",
+   "parsed": {
+    "tokens": [
+     "/git/",
+     "undo"
+    ],
+    "tags": [],
+    "pattern": null,
+    "regex_flags": "",
+    "empty": false
+   },
+   "results": [],
+   "groups": []
+  },
+  {
+   "query": "https",
+   "parsed": {
+    "tokens": [
+     "https"
+    ],
+    "tags": [],
+    "pattern": null,
+    "regex_flags": "",
+    "empty": false
+   },
+   "results": [
+    {
+     "index": 6,
+     "title": "Rust documentation",
+     "score": 16.0
+    },
+    {
+     "index": 7,
+     "title": "MDN Web Docs",
+     "score": 16.0
+    },
+    {
+     "index": 21,
+     "title": "Curl JSON POST",
+     "score": 16.0
+    }
+   ],
+   "groups": [
+    [
+     "Web",
+     [
+      6,
+      7,
+      21
+     ]
+    ]
+   ]
+  },
+  {
+   "query": "example.com",
+   "parsed": {
+    "tokens": [
+     "example.com"
+    ],
+    "tags": [],
+    "pattern": null,
+    "regex_flags": "",
+    "empty": false
+   },
+   "results": [
+    {
+     "index": 21,
+     "title": "Curl JSON POST",
+     "score": 16.0
+    }
+   ],
+   "groups": [
+    [
+     "Web",
+     [
+      21
+     ]
+    ]
+   ]
+  },
+  {
+   "query": "-ss",
+   "parsed": {
+    "tokens": [
+     "-ss"
+    ],
+    "tags": [],
+    "pattern": null,
+    "regex_flags": "",
+    "empty": false
+   },
+   "results": [
+    {
+     "index": 1,
+     "title": "Trim video",
+     "score": 16.0
+    }
+   ],
+   "groups": [
+    [
+     "Video",
+     [
+      1
+     ]
+    ]
+   ]
+  },
+  {
+   "query": "~/",
+   "parsed": {
+    "tokens": [
+     "~/"
+    ],
+    "tags": [],
+    "pattern": null,
+    "regex_flags": "",
+    "empty": false
+   },
+   "results": [
+    {
+     "index": 12,
+     "title": "Don't forget the backup",
+     "score": 16.0
+    }
+   ],
+   "groups": [
+    [
+     "System",
+     [
+      12
+     ]
+    ]
+   ]
+  },
+  {
+   "query": "*",
+   "parsed": {
+    "tokens": [
+     "*"
+    ],
+    "tags": [],
+    "pattern": null,
+    "regex_flags": "",
+    "empty": false
+   },
+   "results": [],
+   "groups": []
+  },
+  {
+   "query": "a",
+   "parsed": {
+    "tokens": [
+     "a"
+    ],
+    "tags": [],
+    "pattern": null,
+    "regex_flags": "",
+    "empty": false
+   },
+   "results": [
+    {
+     "index": 2,
+     "title": "Extract audio",
+     "score": 80.0
+    },
+    {
+     "index": 15,
+     "title": "Merge video and audio",
+     "score": 80.0
+    },
+    {
+     "index": 16,
+     "title": "Merge audio",
+     "score": 80.0
+    },
+    {
+     "index": 21,
+     "title": "Curl JSON POST",
+     "score": 56.0
+    },
+    {
+     "index": 3,
+     "title": "Undo last commit",
+     "score": 45.0
+    },
+    {
+     "index": 4,
+     "title": "Show branch graph",
+     "score": 45.0
+    },
+    {
+     "index": 5,
+     "title": "Stash with message",
+     "score": 45.0
+    },
+    {
+     "index": 6,
+     "title": "Rust documentation",
+     "score": 45.0
+    },
+    {
+     "index": 8,
+     "title": "Open example site",
+     "score": 45.0
+    },
+    {
+     "index": 9,
+     "title": "Disk usage",
+     "score": 45.0
+    },
+    {
+     "index": 11,
+     "title": "Docker cleanup",
+     "score": 45.0
+    },
+    {
+     "index": 12,
+     "title": "Don't forget the backup",
+     "score": 45.0
+    },
+    {
+     "index": 13,
+     "title": "Café wifi reset",
+     "score": 45.0
+    },
+    {
+     "index": 14,
+     "title": "Path with slashes",
+     "score": 45.0
+    },
+    {
+     "index": 20,
+     "title": "Clone shallow",
+     "score": 45.0
+    },
+    {
+     "index": 22,
+     "title": "Kill by name",
+     "score": 45.0
+    },
+    {
+     "index": 0,
+     "title": "Convert MP4 to GIF",
+     "score": 24.0
+    },
+    {
+     "index": 1,
+     "title": "Trim video",
+     "score": 24.0
+    },
+    {
+     "index": 7,
+     "title": "MDN Web Docs",
+     "score": 24.0
+    },
+    {
+     "index": 10,
+     "title": "List listening ports",
+     "score": 24.0
+    },
+    {
+     "index": 17,
+     "title": "Video",
+     "score": 20.25
+    },
+    {
+     "index": 18,
+     "title": "Multi\nline title ignored?",
+     "score": 20.25
+    },
+    {
+     "index": 19,
+     "title": "Compress to H.265",
+     "score": 13.5
+    }
+   ],
+   "groups": [
+    [
+     "Video",
+     [
+      2,
+      0,
+      1,
+      19
+     ]
+    ],
+    [
+     "Uncategorized",
+     [
+      15,
+      16,
+      17,
+      18
+     ]
+    ],
+    [
+     "Web",
+     [
+      21,
+      6,
+      8,
+      7
+     ]
+    ],
+    [
+     "Git",
+     [
+      3,
+      4,
+      5,
+      20
+     ]
+    ],
+    [
+     "System",
+     [
+      9,
+      11,
+      12,
+      13,
+      14,
+      22,
+      10
+     ]
+    ]
+   ]
+  },
+  {
+   "query": "ab",
+   "parsed": {
+    "tokens": [
+     "ab"
+    ],
+    "tags": [],
+    "pattern": null,
+    "regex_flags": "",
+    "empty": false
+   },
+   "results": [
+    {
+     "index": 9,
+     "title": "Disk usage",
+     "score": 8.0
+    }
+   ],
+   "groups": [
+    [
+     "System",
+     [
+      9
+     ]
+    ]
+   ]
+  },
+  {
+   "query": "h265",
+   "parsed": {
+    "tokens": [
+     "h265"
+    ],
+    "tags": [],
+    "pattern": null,
+    "regex_flags": "",
+    "empty": false
+   },
+   "results": [
+    {
+     "index": 19,
+     "title": "Compress to H.265",
+     "score": 70.0
+    }
+   ],
+   "groups": [
+    [
+     "Video",
+     [
+      19
+     ]
+    ]
+   ]
+  },
+  {
+   "query": "hevc compress",
+   "parsed": {
+    "tokens": [
+     "hevc",
+     "compress"
+    ],
+    "tags": [],
+    "pattern": null,
+    "regex_flags": "",
+    "empty": false
+   },
+   "results": [
+    {
+     "index": 19,
+     "title": "Compress to H.265",
+     "score": 150.0
+    }
+   ],
+   "groups": [
+    [
+     "Video",
+     [
+      19
+     ]
+    ]
+   ]
+  },
+  {
+   "query": "mp3",
+   "parsed": {
+    "tokens": [
+     "mp3"
+    ],
+    "tags": [],
+    "pattern": null,
+    "regex_flags": "",
+    "empty": false
+   },
+   "results": [
+    {
+     "index": 2,
+     "title": "Extract audio",
+     "score": 70.0
+    },
+    {
+     "index": 16,
+     "title": "Merge audio",
+     "score": 24.0
+    },
+    {
+     "index": 15,
+     "title": "Merge video and audio",
+     "score": 16.0
+    }
+   ],
+   "groups": [
+    [
+     "Video",
+     [
+      2
+     ]
+    ],
+    [
+     "Uncategorized",
+     [
+      16,
+      15
+     ]
+    ]
+   ]
+  },
+  {
+   "query": "rust docs",
+   "parsed": {
+    "tokens": [
+     "rust",
+     "docs"
+    ],
+    "tags": [],
+    "pattern": null,
+    "regex_flags": "",
+    "empty": false
+   },
+   "results": [
+    {
+     "index": 6,
+     "title": "Rust documentation",
+     "score": 150.0
+    }
+   ],
+   "groups": [
+    [
+     "Web",
+     [
+      6
+     ]
+    ]
+   ]
+  },
+  {
+   "query": "css",
+   "parsed": {
+    "tokens": [
+     "css"
+    ],
+    "tags": [],
+    "pattern": null,
+    "regex_flags": "",
+    "empty": false
+   },
+   "results": [
+    {
+     "index": 7,
+     "title": "MDN Web Docs",
+     "score": 70.0
+    }
+   ],
+   "groups": [
+    [
+     "Web",
+     [
+      7
+     ]
+    ]
+   ]
+  },
+  {
+   "query": "kill process",
+   "parsed": {
+    "tokens": [
+     "kill",
+     "process"
+    ],
+    "tags": [],
+    "pattern": null,
+    "regex_flags": "",
+    "empty": false
+   },
+   "results": [
+    {
+     "index": 22,
+     "title": "Kill by name",
+     "score": 150.0
+    }
+   ],
+   "groups": [
+    [
+     "System",
+     [
+      22
+     ]
+    ]
+   ]
+  },
+  {
+   "query": "network",
+   "parsed": {
+    "tokens": [
+     "network"
+    ],
+    "tags": [],
+    "pattern": null,
+    "regex_flags": "",
+    "empty": false
+   },
+   "results": [
+    {
+     "index": 10,
+     "title": "List listening ports",
+     "score": 70.0
+    },
+    {
+     "index": 13,
+     "title": "Café wifi reset",
+     "score": 24.0
+    }
+   ],
+   "groups": [
+    [
+     "System",
+     [
+      10,
+      13
+     ]
+    ]
+   ]
+  },
+  {
+   "query": "ports sudo",
+   "parsed": {
+    "tokens": [
+     "ports",
+     "sudo"
+    ],
+    "tags": [],
+    "pattern": null,
+    "regex_flags": "",
+    "empty": false
+   },
+   "results": [
+    {
+     "index": 10,
+     "title": "List listening ports",
+     "score": 88.0
+    }
+   ],
+   "groups": [
+    [
+     "System",
+     [
+      10
+     ]
+    ]
+   ]
+  },
+  {
+   "query": "dry run",
+   "parsed": {
+    "tokens": [
+     "dry",
+     "run"
+    ],
+    "tags": [],
+    "pattern": null,
+    "regex_flags": "",
+    "empty": false
+   },
+   "results": [
+    {
+     "index": 12,
+     "title": "Don't forget the backup",
+     "score": 16.0
+    }
+   ],
+   "groups": [
+    [
+     "System",
+     [
+      12
+     ]
+    ]
+   ]
+  },
+  {
+   "query": "Destructive!",
+   "parsed": {
+    "tokens": [
+     "Destructive!"
+    ],
+    "tags": [],
+    "pattern": null,
+    "regex_flags": "",
+    "empty": false
+   },
+   "results": [
+    {
+     "index": 11,
+     "title": "Docker cleanup",
+     "score": 10.0
+    }
+   ],
+   "groups": [
+    [
+     "System",
+     [
+      11
+     ]
+    ]
+   ]
+  },
+  {
+   "query": "line title",
+   "parsed": {
+    "tokens": [
+     "line",
+     "title"
+    ],
+    "tags": [],
+    "pattern": null,
+    "regex_flags": "",
+    "empty": false
+   },
+   "results": [
+    {
+     "index": 18,
+     "title": "Multi\nline title ignored?",
+     "score": 190.0
+    }
+   ],
+   "groups": [
+    [
+     "Uncategorized",
+     [
+      18
+     ]
+    ]
+   ]
+  },
+  {
+   "query": "multi",
+   "parsed": {
+    "tokens": [
+     "multi"
+    ],
+    "tags": [],
+    "pattern": null,
+    "regex_flags": "",
+    "empty": false
+   },
+   "results": [
+    {
+     "index": 18,
+     "title": "Multi\nline title ignored?",
+     "score": 80.0
+    }
+   ],
+   "groups": [
+    [
+     "Uncategorized",
+     [
+      18
+     ]
+    ]
+   ]
+  },
+  {
+   "query": "  git   undo  ",
+   "parsed": {
+    "tokens": [
+     "git",
+     "undo"
+    ],
+    "tags": [],
+    "pattern": null,
+    "regex_flags": "",
+    "empty": false
+   },
+   "results": [
+    {
+     "index": 3,
+     "title": "Undo last commit",
+     "score": 150.0
+    }
+   ],
+   "groups": [
+    [
+     "Git",
+     [
+      3
+     ]
+    ]
+   ]
+  },
+  {
+   "query": "'git'",
+   "parsed": {
+    "tokens": [
+     "git"
+    ],
+    "tags": [],
+    "pattern": null,
+    "regex_flags": "",
+    "empty": false
+   },
+   "results": [
+    {
+     "index": 3,
+     "title": "Undo last commit",
+     "score": 70.0
+    },
+    {
+     "index": 4,
+     "title": "Show branch graph",
+     "score": 70.0
+    },
+    {
+     "index": 5,
+     "title": "Stash with message",
+     "score": 70.0
+    },
+    {
+     "index": 20,
+     "title": "Clone shallow",
+     "score": 70.0
+    }
+   ],
+   "groups": [
+    [
+     "Git",
+     [
+      3,
+      4,
+      5,
+      20
+     ]
+    ]
+   ]
+  },
+  {
+   "query": "\"git undo",
+   "parsed": {
+    "tokens": [
+     "git undo"
+    ],
+    "tags": [],
+    "pattern": null,
+    "regex_flags": "",
+    "empty": false
+   },
+   "results": [],
+   "groups": []
+  },
+  {
+   "query": "git'",
+   "parsed": {
+    "tokens": [
+     "git'"
+    ],
+    "tags": [],
+    "pattern": null,
+    "regex_flags": "",
+    "empty": false
+   },
+   "results": [
+    {
+     "index": 3,
+     "title": "Undo last commit",
+     "score": 15.4
+    },
+    {
+     "index": 4,
+     "title": "Show branch graph",
+     "score": 15.4
+    },
+    {
+     "index": 5,
+     "title": "Stash with message",
+     "score": 15.4
+    },
+    {
+     "index": 20,
+     "title": "Clone shallow",
+     "score": 15.4
+    }
+   ],
+   "groups": [
+    [
+     "Git",
+     [
+      3,
+      4,
+      5,
+      20
+     ]
+    ]
+   ]
+  }
+ ]
+}

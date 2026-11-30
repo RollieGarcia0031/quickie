@@ -1,0 +1,155 @@
+{
+ "note": "ratio = difflib.SequenceMatcher(None, a, b).ratio(); a is the query word, b the candidate. Compare with abs tol 1e-9.",
+ "cases": [
+  {
+   "a": "ffmpge",
+   "b": "ffmpeg",
+   "ratio": 0.8333333333333334
+  },
+  {
+   "a": "dokcer",
+   "b": "docker",
+   "ratio": 0.8333333333333334
+  },
+  {
+   "a": "stahs",
+   "b": "stash",
+   "ratio": 0.8
+  },
+  {
+   "a": "git",
+   "b": "git",
+   "ratio": 1.0
+  },
+  {
+   "a": "abcd",
+   "b": "abcd",
+   "ratio": 1.0
+  },
+  {
+   "a": "abcd",
+   "b": "dcba",
+   "ratio": 0.25
+  },
+  {
+   "a": "network",
+   "b": "networks",
+   "ratio": 0.9333333333333333
+  },
+  {
+   "a": "commit",
+   "b": "comit",
+   "ratio": 0.9090909090909091
+  },
+  {
+   "a": "container",
+   "b": "containers",
+   "ratio": 0.9473684210526315
+  },
+  {
+   "a": "kitten",
+   "b": "sitting",
+   "ratio": 0.6153846153846154
+  },
+  {
+   "a": "merge",
+   "b": "merger",
+   "ratio": 0.9090909090909091
+  },
+  {
+   "a": "audio",
+   "b": "audi",
+   "ratio": 0.8888888888888888
+  },
+  {
+   "a": "video",
+   "b": "vdeo",
+   "ratio": 0.8888888888888888
+  },
+  {
+   "a": "config",
+   "b": "confg",
+   "ratio": 0.9090909090909091
+  },
+  {
+   "a": "rsync",
+   "b": "rsynk",
+   "ratio": 0.8
+  },
+  {
+   "a": "backup",
+   "b": "backpu",
+   "ratio": 0.8333333333333334
+  },
+  {
+   "a": "graph",
+   "b": "graf",
+   "ratio": 0.6666666666666666
+  },
+  {
+   "a": "clone",
+   "b": "clon",
+   "ratio": 0.8888888888888888
+  },
+  {
+   "a": "",
+   "b": "abc",
+   "ratio": 0.0
+  },
+  {
+   "a": "abc",
+   "b": "",
+   "ratio": 0.0
+  },
+  {
+   "a": "café",
+   "b": "cafe",
+   "ratio": 0.75
+  },
+  {
+   "a": "hevc",
+   "b": "hecv",
+   "ratio": 0.75
+  },
+  {
+   "a": "compress",
+   "b": "compres",
+   "ratio": 0.9333333333333333
+  },
+  {
+   "a": "xyzzy",
+   "b": "plugh",
+   "ratio": 0.0
+  },
+  {
+   "a": "aaaa",
+   "b": "aaaaa",
+   "ratio": 0.8888888888888888
+  },
+  {
+   "a": "abcabc",
+   "b": "abc",
+   "ratio": 0.6666666666666666
+  },
+  {
+   "a": "night",
+   "b": "nacht",
+   "ratio": 0.6
+  },
+  {
+   "a": "reset",
+   "b": "rest",
+   "ratio": 0.8888888888888888
+  },
+  {
+   "a": "undo",
+   "b": "redo",
+   "ratio": 0.5
+  },
+  {
+   "a": "terminal",
+   "b": "terminals",
+   "ratio": 0.9411764705882353
+  }
+ ]
+}

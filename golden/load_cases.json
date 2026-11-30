@@ -1,0 +1,246 @@
+{
+ "note": "For error:false cases: load(input) must yield `categories` and save() must write EXACTLY `saved_text`. For error:true cases load() must return an error and must not modify the file.",
+ "cases": [
+  {
+   "name": "empty_commands",
+   "input": {
+    "commands": []
+   },
+   "error": false,
+   "categories": [
+    "Uncategorized"
+   ],
+   "saved_text": "{\n  \"categories\": [\n    \"Uncategorized\"\n  ],\n  \"commands\": []\n}\n"
+  },
+  {
+   "name": "backfill_categories",
+   "input": {
+    "commands": [
+     {
+      "title": "a",
+      "category": "Zed"
+     },
+     {
+      "title": "b",
+      "category": "alpha"
+     },
+     {
+      "title": "c",
+      "category": "ZED"
+     },
+     {
+      "title": "d"
+     }
+    ]
+   },
+   "error": false,
+   "categories": [
+    "Zed",
+    "alpha",
+    "Uncategorized"
+   ],
+   "saved_text": "{\n  \"categories\": [\n    \"Zed\",\n    \"alpha\",\n    \"Uncategorized\"\n  ],\n  \"commands\": [\n    {\n      \"category\": \"Zed\",\n      \"title\": \"a\",\n      \"description\": \"\",\n      \"command\": \"\",\n      \"notes\": \"\"\n    },\n    {\n      \"category\": \"alpha\",\n      \"title\": \"b\",\n      \"description\": \"\",\n      \"command\": \"\",\n      \"notes\": \"\"\n    },\n    {\n      \"category\": \"Zed\",\n      \"title\": \"c\",\n      \"description\": \"\",\n      \"command\": \"\",\n      \"notes\": \"\"\n    },\n    {\n      \"category\": \"Uncategorized\",\n      \"title\": \"d\",\n      \"description\": \"\",\n      \"command\": \"\",\n      \"notes\": \"\"\n    }\n  ]\n}\n"
+  },
+  {
+   "name": "registry_order_kept",
+   "input": {
+    "categories": [
+     "B",
+     "A"
+    ],
+    "commands": [
+     {
+      "title": "x",
+      "category": "a"
+     },
+     {
+      "title": "y",
+      "category": "b"
+     }
+    ]
+   },
+   "error": false,
+   "categories": [
+    "B",
+    "A",
+    "Uncategorized"
+   ],
+   "saved_text": "{\n  \"categories\": [\n    \"B\",\n    \"A\",\n    \"Uncategorized\"\n  ],\n  \"commands\": [\n    {\n      \"category\": \"A\",\n      \"title\": \"x\",\n      \"description\": \"\",\n      \"command\": \"\",\n      \"notes\": \"\"\n    },\n    {\n      \"category\": \"B\",\n      \"title\": \"y\",\n      \"description\": \"\",\n      \"command\": \"\",\n      \"notes\": \"\"\n    }\n  ]\n}\n"
+  },
+  {
+   "name": "case_variants_fold",
+   "input": {
+    "categories": [
+     "Git",
+     "git",
+     "  GIT "
+    ],
+    "commands": [
+     {
+      "title": "x",
+      "category": "GIT"
+     }
+    ]
+   },
+   "error": false,
+   "categories": [
+    "Git",
+    "Uncategorized"
+   ],
+   "saved_text": "{\n  \"categories\": [\n    \"Git\",\n    \"Uncategorized\"\n  ],\n  \"commands\": [\n    {\n      \"category\": \"Git\",\n      \"title\": \"x\",\n      \"description\": \"\",\n      \"command\": \"\",\n      \"notes\": \"\"\n    }\n  ]\n}\n"
+  },
+  {
+   "name": "uncategorized_appended",
+   "input": {
+    "categories": [
+     "One"
+    ],
+    "commands": []
+   },
+   "error": false,
+   "categories": [
+    "One",
+    "Uncategorized"
+   ],
+   "saved_text": "{\n  \"categories\": [\n    \"One\",\n    \"Uncategorized\"\n  ],\n  \"commands\": []\n}\n"
+  },
+  {
+   "name": "uncategorized_case_kept",
+   "input": {
+    "categories": [
+     "uncategorized",
+     "One"
+    ],
+    "commands": [
+     {
+      "title": "x"
+     }
+    ]
+   },
+   "error": false,
+   "categories": [
+    "uncategorized",
+    "One"
+   ],
+   "saved_text": "{\n  \"categories\": [\n    \"uncategorized\",\n    \"One\"\n  ],\n  \"commands\": [\n    {\n      \"category\": \"uncategorized\",\n      \"title\": \"x\",\n      \"description\": \"\",\n      \"command\": \"\",\n      \"notes\": \"\"\n    }\n  ]\n}\n"
+  },
+  {
+   "name": "blank_category_names_dropped",
+   "input": {
+    "categories": [
+     "",
+     "   ",
+     "Ok"
+    ],
+    "commands": []
+   },
+   "error": false,
+   "categories": [
+    "Ok",
+    "Uncategorized"
+   ],
+   "saved_text": "{\n  \"categories\": [\n    \"Ok\",\n    \"Uncategorized\"\n  ],\n  \"commands\": []\n}\n"
+  },
+  {
+   "name": "unicode_roundtrip",
+   "input": {
+    "categories": [
+     "日本"
+    ],
+    "commands": [
+     {
+      "title": "é",
+      "category": "日本",
+      "command": "echo ü"
+     }
+    ]
+   },
+   "error": false,
+   "categories": [
+    "日本",
+    "Uncategorized"
+   ],
+   "saved_text": "{\n  \"categories\": [\n    \"日本\",\n    \"Uncategorized\"\n  ],\n  \"commands\": [\n    {\n      \"category\": \"日本\",\n      \"title\": \"é\",\n      \"description\": \"\",\n      \"command\": \"echo ü\",\n      \"notes\": \"\"\n    }\n  ]\n}\n"
+  },
+  {
+   "name": "extra_keys_preserved",
+   "input": {
+    "commands": [
+     {
+      "title": "x",
+      "category": "C",
+      "zeta": 1,
+      "alpha": {
+       "b": 1,
+       "a": 2
+      }
+     }
+    ]
+   },
+   "error": false,
+   "categories": [
+    "C",
+    "Uncategorized"
+   ],
+   "saved_text": "{\n  \"categories\": [\n    \"C\",\n    \"Uncategorized\"\n  ],\n  \"commands\": [\n    {\n      \"category\": \"C\",\n      \"title\": \"x\",\n      \"description\": \"\",\n      \"command\": \"\",\n      \"notes\": \"\",\n      \"zeta\": 1,\n      \"alpha\": {\n        \"b\": 1,\n        \"a\": 2\n      }\n    }\n  ]\n}\n"
+  },
+  {
+   "name": "err_top_level_list",
+   "input": [
+    1,
+    2
+   ],
+   "error": true
+  },
+  {
+   "name": "err_commands_missing",
+   "input": {
+    "categories": []
+   },
+   "error": true
+  },
+  {
+   "name": "err_commands_not_list",
+   "input": {
+    "commands": {}
+   },
+   "error": true
+  },
+  {
+   "name": "err_categories_not_list",
+   "input": {
+    "commands": [],
+    "categories": "x"
+   },
+   "error": true
+  },
+  {
+   "name": "err_category_not_string",
+   "input": {
+    "commands": [],
+    "categories": [
+     "ok",
+     5
+    ]
+   },
+   "error": true
+  },
+  {
+   "name": "err_entry_not_object",
+   "input": {
+    "commands": [
+     {
+      "title": "ok"
+     },
+     "nope"
+    ]
+   },
+   "error": true
+  },
+  {
+   "name": "err_invalid_json_text",
+   "input_text": "{not json",
+   "error": true
+  }
+ ]
+}

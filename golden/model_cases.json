@@ -1,0 +1,317 @@
+{
+ "note": "output = Command.from_dict(input).to_dict(). Key ORDER of output matters for byte-exact saves. Python bool/str() quirks are intentionally excluded.",
+ "cases": [
+  {
+   "input": {},
+   "output": {
+    "category": "Uncategorized",
+    "title": "Untitled",
+    "description": "",
+    "command": "",
+    "notes": ""
+   }
+  },
+  {
+   "input": {
+    "title": "  Spaced  ",
+    "category": "  my   cat  "
+   },
+   "output": {
+    "category": "my cat",
+    "title": "Spaced",
+    "description": "",
+    "command": "",
+    "notes": ""
+   }
+  },
+  {
+   "input": {
+    "title": "",
+    "category": ""
+   },
+   "output": {
+    "category": "Uncategorized",
+    "title": "Untitled",
+    "description": "",
+    "command": "",
+    "notes": ""
+   }
+  },
+  {
+   "input": {
+    "title": null,
+    "category": null,
+    "description": null,
+    "command": null,
+    "notes": null
+   },
+   "output": {
+    "category": "Uncategorized",
+    "title": "Untitled",
+    "description": "",
+    "command": "",
+    "notes": ""
+   }
+  },
+  {
+   "input": {
+    "title": 42,
+    "command": 7,
+    "description": 3.5,
+    "notes": 0
+   },
+   "output": {
+    "category": "Uncategorized",
+    "title": "42",
+    "description": "3.5",
+    "command": "7",
+    "notes": "0"
+   }
+  },
+  {
+   "input": {
+    "kind": "URL",
+    "title": "u"
+   },
+   "output": {
+    "category": "Uncategorized",
+    "title": "u",
+    "description": "",
+    "command": "",
+    "notes": "",
+    "kind": "url"
+   }
+  },
+  {
+   "input": {
+    "kind": " url ",
+    "title": "u2"
+   },
+   "output": {
+    "category": "Uncategorized",
+    "title": "u2",
+    "description": "",
+    "command": "",
+    "notes": "",
+    "kind": "url"
+   }
+  },
+  {
+   "input": {
+    "kind": "link",
+    "title": "u3"
+   },
+   "output": {
+    "category": "Uncategorized",
+    "title": "u3",
+    "description": "",
+    "command": "",
+    "notes": ""
+   }
+  },
+  {
+   "input": {
+    "kind": null,
+    "title": "u4"
+   },
+   "output": {
+    "category": "Uncategorized",
+    "title": "u4",
+    "description": "",
+    "command": "",
+    "notes": ""
+   }
+  },
+  {
+   "input": {
+    "title": "k",
+    "keywords": [
+     "a",
+     "A",
+     " b ",
+     "",
+     "c"
+    ]
+   },
+   "output": {
+    "category": "Uncategorized",
+    "title": "k",
+    "description": "",
+    "command": "",
+    "notes": "",
+    "keywords": [
+     "a",
+     "b",
+     "c"
+    ]
+   }
+  },
+  {
+   "input": {
+    "title": "k2",
+    "keywords": "x, y,,X ,z"
+   },
+   "output": {
+    "category": "Uncategorized",
+    "title": "k2",
+    "description": "",
+    "command": "",
+    "notes": "",
+    "keywords": [
+     "x",
+     "y",
+     "z"
+    ]
+   }
+  },
+  {
+   "input": {
+    "title": "k3",
+    "tags": "t1, t2",
+    "keywords": [
+     "t2",
+     "k1"
+    ]
+   },
+   "output": {
+    "category": "Uncategorized",
+    "title": "k3",
+    "description": "",
+    "command": "",
+    "notes": "",
+    "keywords": [
+     "t2",
+     "k1",
+     "t1"
+    ]
+   }
+  },
+  {
+   "input": {
+    "title": "k4",
+    "tags": [
+     "T",
+     "t"
+    ],
+    "keywords": null
+   },
+   "output": {
+    "category": "Uncategorized",
+    "title": "k4",
+    "description": "",
+    "command": "",
+    "notes": "",
+    "keywords": [
+     "T"
+    ]
+   }
+  },
+  {
+   "input": {
+    "title": "k5",
+    "keywords": [
+     1,
+     2,
+     "1"
+    ]
+   },
+   "output": {
+    "category": "Uncategorized",
+    "title": "k5",
+    "description": "",
+    "command": "",
+    "notes": "",
+    "keywords": [
+     "1",
+     "2"
+    ]
+   }
+  },
+  {
+   "input": {
+    "title": "k6",
+    "keywords": {
+     "a": 1
+    }
+   },
+   "output": {
+    "category": "Uncategorized",
+    "title": "k6",
+    "description": "",
+    "command": "",
+    "notes": ""
+   }
+  },
+  {
+   "input": {
+    "title": "e",
+    "zzz": 1,
+    "aaa": [
+     1,
+     2
+    ],
+    "nested": {
+     "b": 2,
+     "a": 1
+    }
+   },
+   "output": {
+    "category": "Uncategorized",
+    "title": "e",
+    "description": "",
+    "command": "",
+    "notes": "",
+    "zzz": 1,
+    "aaa": [
+     1,
+     2
+    ],
+    "nested": {
+     "b": 2,
+     "a": 1
+    }
+   }
+  },
+  {
+   "input": {
+    "title": "e2",
+    "kind": "command"
+   },
+   "output": {
+    "category": "Uncategorized",
+    "title": "e2",
+    "description": "",
+    "command": "",
+    "notes": ""
+   }
+  },
+  {
+   "input": {
+    "title": "multi",
+    "command": "line1\nline2\n",
+    "notes": "  keep spaces  "
+   },
+   "output": {
+    "category": "Uncategorized",
+    "title": "multi",
+    "description": "",
+    "command": "line1\nline2\n",
+    "notes": "  keep spaces  "
+   }
+  },
+  {
+   "input": {
+    "title": "uni",
+    "description": "日本語 ünïcödé 🙂",
+    "command": "echo \"q\" 'a'"
+   },
+   "output": {
+    "category": "Uncategorized",
+    "title": "uni",
+    "description": "日本語 ünïcödé 🙂",
+    "command": "echo \"q\" 'a'",
+    "notes": ""
+   }
+  }
+ ]
+}
