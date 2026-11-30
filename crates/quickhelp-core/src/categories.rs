@@ -224,12 +224,20 @@ pub fn move_category(categories: &mut [String], name: &str, delta: isize) -> boo
         return false;
     };
 
-    let target = index as isize + delta;
-    if target < 0 || target >= categories.len() as isize {
+    let Ok(index_isize) = isize::try_from(index) else {
+        return false;
+    };
+    let Some(target) = index_isize.checked_add(delta) else {
+        return false;
+    };
+    let Ok(target) = usize::try_from(target) else {
+        return false;
+    };
+    if target >= categories.len() {
         return false;
     }
 
-    categories.swap(index, target as usize);
+    categories.swap(index, target);
     true
 }
 

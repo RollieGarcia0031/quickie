@@ -266,6 +266,19 @@ fn move_category_swaps_with_the_visible_neighbor() {
 }
 
 #[test]
+fn move_category_rejects_overflowing_deltas() {
+    let mut categories = names(&["A", "B", "C"]);
+
+    assert!(!move_category(&mut categories, "B", isize::MAX));
+    assert!(!move_category(&mut categories, "B", isize::MIN));
+    assert_eq!(categories, names(&["A", "B", "C"]));
+
+    // Valid adjacent swaps still work after the rejected deltas.
+    assert!(move_category(&mut categories, "B", 1));
+    assert_eq!(categories, names(&["A", "C", "B"]));
+}
+
+#[test]
 fn rename_category_replaces_in_place_and_repoints_entries() {
     let mut categories = names(&["Git", "Web"]);
     let mut commands = vec![entry("git"), entry("Web")];
