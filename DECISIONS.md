@@ -86,3 +86,18 @@ for the comparison build only.
 - **Key order comes from `serde_json`'s `preserve_order` feature.** Unknown keys
   are cloned in input order, and `to_value` skips an extra key whose name was
   already written by the fixed prefix.
+
+## T3: Category API shapes (2026-12-01)
+
+- **`CommandDatabase` lives in `categories.rs`.** `model.rs` stays entry-level;
+  the database type sits with the registry rules that repair it, and storage
+  imports it from there.
+- **`commands_in` returns indices into `db.commands`.** The main view and the T13
+  reorder logic need positions in the global vector; `count_commands` is the
+  count-only path for badges and status text.
+- **`delete_category` re-points only the removed category's entries.** Entries
+  already in the fallback keep their stored spelling until the next
+  `merge_categories` pass, which is what load and save always run.
+- **`move_category` takes an `isize` delta and returns `bool`.** `false` covers
+  both "unknown name" and "target out of range"; the UI disables the matching
+  button in those cases.
