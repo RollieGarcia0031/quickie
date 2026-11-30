@@ -73,18 +73,28 @@ impl CommandStore {
     /// Loads the database, creating an empty one when the file is missing.
     ///
     /// An existing file that fails to load is returned as an error and left
-    /// untouched.
+    /// untouched. Creation never replaces a file that appeared meanwhile; if
+    /// another process wins that race, its file is loaded instead.
     pub fn load_or_create(&self) -> Result<CommandDatabase, StorageError> {
         match self.load() {
             Ok(database) => Ok(database),
-            Err(error) => {
-                if self.path.exists() {
-                    return Err(error);
-                }
+            Err(StorageError::Read { source, .. }) if source.kind() == io::ErrorKind::NotFound => {
                 let database = CommandDatabase::empty();
-                self.save(&database)?;
-                Ok(database)
+                let text = self.serialize(&database)?;
+                match write_atomic_new(&self.path, text.as_bytes()) {
+                    Ok(()) => Ok(database),
+                    Err(source) if source.kind() == io::ErrorKind::AlreadyExists => {
+                        // Another process created the file first. Never replace
+                        // it: report whatever it actually contains.
+                        self.load()
+                    }
+                    Err(source) => Err(StorageError::Write {
+                        path: self.path.clone(),
+                        source,
+                    }),
+                }
             }
+            Err(error) => Err(error),
         }
     }
 
@@ -93,6 +103,17 @@ impl CommandStore {
     /// The caller's database is not modified. On failure the original file is
     /// untouched and the temporary file is removed.
     pub fn save(&self, database: &CommandDatabase) -> Result<(), StorageError> {
+        let text = self.serialize(database)?;
+        write_atomic(&self.path, text.as_bytes()).map_err(|source| StorageError::Write {
+            path: self.path.clone(),
+            source,
+        })
+    }
+
+    /// Serializes the database exactly as it is written to disk.
+    ///
+    /// Normalizes a clone, so the caller's database stays unchanged.
+    fn serialize(&self, database: &CommandDatabase) -> Result<String, StorageError> {
         let mut commands = database.commands.clone();
         let categories = merge_categories(&database.categories, &mut commands);
 
@@ -113,11 +134,7 @@ impl CommandStore {
             }
         })?;
         text.push('\n');
-
-        write_atomic(&self.path, text.as_bytes()).map_err(|source| StorageError::Write {
-            path: self.path.clone(),
-            source,
-        })
+        Ok(text)
     }
 
     fn parse(&self, text: &str) -> Result<CommandDatabase, StorageError> {
@@ -178,6 +195,16 @@ impl CommandStore {
 /// Copies the existing file's permission bits, uses `0o644` for new files on
 /// Unix, and removes the temporary file when anything fails.
 pub(crate) fn write_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    write_temp(path, bytes, true)
+}
+
+/// Like [`write_atomic`], but fails with [`io::ErrorKind::AlreadyExists`]
+/// instead of replacing a file that is already at `path`.
+fn write_atomic_new(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    write_temp(path, bytes, false)
+}
+
+fn write_temp(path: &Path, bytes: &[u8], overwrite: bool) -> io::Result<()> {
     let parent = path
         .parent()
         .filter(|parent| !parent.as_os_str().is_empty())
@@ -203,6 +230,10 @@ pub(crate) fn write_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
             .set_permissions(fs::Permissions::from_mode(mode))?;
     }
 
-    temp.persist(path).map_err(|error| error.error)?;
+    if overwrite {
+        temp.persist(path).map_err(|error| error.error)?;
+    } else {
+        temp.persist_noclobber(path).map_err(|error| error.error)?;
+    }
     Ok(())
 }

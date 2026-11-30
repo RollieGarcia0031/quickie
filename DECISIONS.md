@@ -122,3 +122,8 @@ for the comparison build only.
 - **The write-failure test uses a directory as the target.** `persist` fails on
   every OS in that case, which is deterministic without permission tricks, and
   the parent directory is checked for stray temporary files.
+- **`load_or_create` never replaces a file.** It attempts creation only when the
+  load error is `Read`/`NotFound`, and creates with `persist_noclobber`. If
+  another process creates the file first, the `AlreadyExists` failure leads to a
+  normal `load()` that reports the real contents (or their real error). Invalid
+  or unreadable existing files never trigger a write attempt.

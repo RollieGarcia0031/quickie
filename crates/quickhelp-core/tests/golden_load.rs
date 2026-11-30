@@ -114,6 +114,41 @@ fn load_or_create_leaves_an_invalid_existing_file_untouched() {
 }
 
 #[test]
+fn concurrent_load_or_create_never_replaces_the_file() {
+    use std::sync::{Arc, Barrier};
+
+    const THREADS: usize = 8;
+
+    let dir = tempfile::tempdir().expect("temp dir");
+    let path = dir.path().join("commands.json");
+    let barrier = Arc::new(Barrier::new(THREADS));
+    let mut handles = Vec::new();
+
+    for _ in 0..THREADS {
+        let path = path.clone();
+        let barrier = Arc::clone(&barrier);
+        handles.push(std::thread::spawn(move || {
+            barrier.wait();
+            CommandStore::new(&path).load_or_create()
+        }));
+    }
+
+    for handle in handles {
+        let database = handle
+            .join()
+            .expect("thread")
+            .unwrap_or_else(|error| panic!("load_or_create lost the race: {error}"));
+        assert_eq!(database.categories, vec![DEFAULT_CATEGORY.to_string()]);
+        assert!(database.commands.is_empty());
+    }
+
+    assert_eq!(
+        fs::read_to_string(&path).expect("read created"),
+        empty_text()
+    );
+}
+
+#[test]
 fn save_creates_parent_directories() {
     let dir = tempfile::tempdir().expect("temp dir");
     let path = dir.path().join("a/b/c/commands.json");
