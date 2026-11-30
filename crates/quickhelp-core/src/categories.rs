@@ -104,7 +104,8 @@ pub fn add_category(categories: &mut Vec<String>, name: &str) -> Result<String, 
 ///
 /// Stored names are normalized and deduplicated (first spelling wins). Categories
 /// used only by entries are appended in entry order, and every entry is rewritten
-/// to the registry spelling. `"Uncategorized"` is appended last when absent.
+/// to the registry spelling. A missing `"Uncategorized"` is always appended last,
+/// even when an entry with a blank category appears before other new categories.
 pub fn merge_categories(stored: &[String], commands: &mut [Command]) -> Vec<String> {
     let mut merged: Vec<String> = Vec::new();
 
@@ -125,6 +126,15 @@ pub fn merge_categories(stored: &[String], commands: &mut [Command]) -> Vec<Stri
         } else {
             normalized
         };
+
+        // Defer the fallback so a blank-category entry cannot pull it into the
+        // middle; it is appended after every other category below.
+        if same_category(&normalized, DEFAULT_CATEGORY) {
+            command.category = find_name(&merged, DEFAULT_CATEGORY)
+                .map(str::to_string)
+                .unwrap_or_else(|| DEFAULT_CATEGORY.to_string());
+            continue;
+        }
 
         let existing = find_name(&merged, &normalized).map(str::to_string);
         let spelling = match existing {

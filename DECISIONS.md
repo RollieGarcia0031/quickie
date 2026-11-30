@@ -100,4 +100,10 @@ for the comparison build only.
   `merge_categories` pass, which is what load and save always run.
 - **`move_category` takes an `isize` delta and returns `bool`.** `false` covers
   both "unknown name" and "target out of range"; the UI disables the matching
-  button in those cases.
+  button in those cases. The swap target is computed with checked arithmetic so
+  an extreme delta cannot wrap into a valid-looking index.
+- **`merge_categories` defers the missing fallback until the end.** A
+  blank-category entry met before entry-only categories must not pull
+  `Uncategorized` into the middle: SPEC 4 step 3 and T3 require the fallback
+  last when absent. No golden fixture distinguishes this edge case, and a
+  fallback already in the stored registry keeps its position and spelling.

@@ -159,6 +159,39 @@ fn merge_categories_keeps_uncategorized_in_place() {
 }
 
 #[test]
+fn merge_categories_appends_missing_fallback_after_blank_entries() {
+    let stored = names(&["A"]);
+    let mut commands = vec![entry(""), entry("Video")];
+
+    let merged = merge_categories(&stored, &mut commands);
+
+    assert_eq!(merged, names(&["A", "Video", DEFAULT_CATEGORY]));
+    assert_eq!(spellings(&commands), vec![DEFAULT_CATEGORY, "Video"]);
+}
+
+#[test]
+fn merge_categories_defers_explicit_uncategorized_entries_too() {
+    let stored = names(&[]);
+    let mut commands = vec![entry("uncategorized"), entry("Video")];
+
+    let merged = merge_categories(&stored, &mut commands);
+
+    assert_eq!(merged, names(&["Video", DEFAULT_CATEGORY]));
+    assert_eq!(spellings(&commands), vec![DEFAULT_CATEGORY, "Video"]);
+}
+
+#[test]
+fn merge_categories_keeps_existing_fallback_position_and_spelling() {
+    let stored = names(&["uncategorized", "One"]);
+    let mut commands = vec![entry(""), entry("Two")];
+
+    let merged = merge_categories(&stored, &mut commands);
+
+    assert_eq!(merged, names(&["uncategorized", "One", "Two"]));
+    assert_eq!(spellings(&commands), vec!["uncategorized", "Two"]);
+}
+
+#[test]
 fn commands_in_and_count_use_the_comparison_key() {
     let commands = vec![
         entry("Git"),
