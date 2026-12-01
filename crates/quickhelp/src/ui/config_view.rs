@@ -153,7 +153,11 @@ pub fn show(ui: &mut egui::Ui, state: &mut ConfigState) -> (Vec<Action>, Option<
                 }
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.button("Save Changes").clicked() {
+                let save_enabled = state.modal.is_none();
+                if ui
+                    .add_enabled(save_enabled, egui::Button::new("Save Changes"))
+                    .clicked()
+                {
                     actions.push(Action::SaveConfig);
                 }
             });
@@ -294,11 +298,7 @@ fn show_categories(ui: &mut egui::Ui, state: &mut ConfigState) {
             state.selected_category = Some(name);
         }
     }
-    if moved {
-        state.scroll_selected_into_view = true;
-    } else {
-        state.scroll_selected_into_view = false;
-    }
+    state.scroll_selected_into_view = moved;
     if let Some(name) = delete_category_name {
         let count = count_commands(&state.db.commands, &name);
         state.modal = Some(Modal::DeleteCategory { name, count });
@@ -306,6 +306,11 @@ fn show_categories(ui: &mut egui::Ui, state: &mut ConfigState) {
     if let Some(name) = open_category {
         state.page = Page::Commands { category: name };
     }
+}
+
+#[allow(deprecated)]
+fn modal_id(name: &str) -> egui::Id {
+    egui::Id::new(name)
 }
 
 fn draw_modal(
@@ -318,33 +323,28 @@ fn draw_modal(
     };
     match modal {
         Modal::AddCategory { mut name, error } => {
-            let mut open = true;
             let mut ok = false;
             let mut cancel = false;
-            egui::Window::new("New category")
-                .collapsible(false)
-                .resizable(false)
-                .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
-                .open(&mut open)
-                .show(ui.ctx(), |ui| {
-                    ui.label("Category name:");
-                    let resp = ui.text_edit_singleline(&mut name);
-                    if resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+            let resp = egui::Modal::new(modal_id("modal_add_category")).show(ui.ctx(), |ui| {
+                ui.heading("New category");
+                ui.label("Category name:");
+                let resp = ui.text_edit_singleline(&mut name);
+                if resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+                    ok = true;
+                }
+                if let Some(err) = &error {
+                    ui.colored_label(ui.visuals().error_fg_color, err);
+                }
+                ui.horizontal(|ui| {
+                    if ui.button("OK").clicked() {
                         ok = true;
                     }
-                    if let Some(err) = &error {
-                        ui.colored_label(ui.visuals().error_fg_color, err);
+                    if ui.button("Cancel").clicked() {
+                        cancel = true;
                     }
-                    ui.horizontal(|ui| {
-                        if ui.button("OK").clicked() {
-                            ok = true;
-                        }
-                        if ui.button("Cancel").clicked() {
-                            cancel = true;
-                        }
-                    });
                 });
-            if !open || cancel {
+            });
+            if resp.should_close() || cancel {
                 state.modal = None;
             } else if ok {
                 match validate_new_name(&name, &state.db.categories, None) {
@@ -373,50 +373,41 @@ fn draw_modal(
             }
         }
         Modal::AddCategoryError { message } => {
-            let mut open = true;
-            egui::Window::new("Could not create category")
-                .collapsible(false)
-                .resizable(false)
-                .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
-                .open(&mut open)
-                .show(ui.ctx(), |ui| {
-                    ui.label(message);
+            let resp =
+                egui::Modal::new(modal_id("modal_add_category_error")).show(ui.ctx(), |ui| {
+                    ui.heading("Could not create category");
+                    ui.label(&message);
                     if ui.button("OK").clicked() {
-                        state.modal = None;
+                        ui.close();
                     }
                 });
-            if !open {
+            if resp.should_close() {
                 state.modal = None;
             }
         }
         Modal::DeleteCategory { name, count } => {
-            let mut open = true;
             let mut confirm = false;
             let mut cancel = false;
-            egui::Window::new(format!("Delete category \"{name}\"?"))
-                .collapsible(false)
-                .resizable(false)
-                .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
-                .open(&mut open)
-                .show(ui.ctx(), |ui| {
-                    if count == 0 {
-                        ui.label("It has no commands.");
-                    } else {
-                        ui.label(format!(
-                            "Its {count} command{} will move to Uncategorized.",
-                            if count == 1 { "" } else { "s" }
-                        ));
+            let resp = egui::Modal::new(modal_id("modal_delete_category")).show(ui.ctx(), |ui| {
+                ui.heading(format!("Delete category \"{name}\"?"));
+                if count == 0 {
+                    ui.label("It has no commands.");
+                } else {
+                    ui.label(format!(
+                        "Its {count} command{} will move to Uncategorized.",
+                        if count == 1 { "" } else { "s" }
+                    ));
+                }
+                ui.horizontal(|ui| {
+                    if ui.button("Cancel").clicked() {
+                        cancel = true;
                     }
-                    ui.horizontal(|ui| {
-                        if ui.button("Cancel").clicked() {
-                            cancel = true;
-                        }
-                        if ui.button("Delete").clicked() {
-                            confirm = true;
-                        }
-                    });
+                    if ui.button("Delete").clicked() {
+                        confirm = true;
+                    }
                 });
-            if !open || cancel {
+            });
+            if resp.should_close() || cancel {
                 state.modal = None;
             } else if confirm {
                 let _ = delete_category(
@@ -430,26 +421,21 @@ fn draw_modal(
             }
         }
         Modal::DiscardChanges => {
-            let mut open = true;
             let mut discard = false;
             let mut cancel = false;
-            egui::Window::new("Discard your changes?")
-                .collapsible(false)
-                .resizable(false)
-                .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
-                .open(&mut open)
-                .show(ui.ctx(), |ui| {
-                    ui.label("Your unsaved changes will be lost.");
-                    ui.horizontal(|ui| {
-                        if ui.button("Cancel").clicked() {
-                            cancel = true;
-                        }
-                        if ui.button("Discard").clicked() {
-                            discard = true;
-                        }
-                    });
+            let resp = egui::Modal::new(modal_id("modal_discard_changes")).show(ui.ctx(), |ui| {
+                ui.heading("Discard your changes?");
+                ui.label("Your unsaved changes will be lost.");
+                ui.horizontal(|ui| {
+                    if ui.button("Cancel").clicked() {
+                        cancel = true;
+                    }
+                    if ui.button("Discard").clicked() {
+                        discard = true;
+                    }
                 });
-            if !open || cancel {
+            });
+            if resp.should_close() || cancel {
                 state.modal = None;
             } else if discard {
                 state.modal = None;
@@ -457,19 +443,14 @@ fn draw_modal(
             }
         }
         Modal::SaveError { message } => {
-            let mut open = true;
-            egui::Window::new("Could not save")
-                .collapsible(false)
-                .resizable(false)
-                .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
-                .open(&mut open)
-                .show(ui.ctx(), |ui| {
-                    ui.label(message);
-                    if ui.button("OK").clicked() {
-                        state.modal = None;
-                    }
-                });
-            if !open {
+            let resp = egui::Modal::new(modal_id("modal_save_error")).show(ui.ctx(), |ui| {
+                ui.heading("Could not save");
+                ui.label(&message);
+                if ui.button("OK").clicked() {
+                    ui.close();
+                }
+            });
+            if resp.should_close() {
                 state.modal = None;
             }
         }
