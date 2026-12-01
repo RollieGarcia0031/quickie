@@ -23,9 +23,10 @@ jobs:
             os: windows-latest
             artifact: quickhelp-windows-x86_64
           - name: macOS universal
-            os: macos-latest
+            os: macos-15
             artifact: quickhelp-macos-universal
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 
