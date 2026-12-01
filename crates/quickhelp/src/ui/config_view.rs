@@ -392,20 +392,21 @@ fn show_categories(ui: &mut egui::Ui, state: &mut ConfigState) {
                             } else {
                                 egui::Color32::TRANSPARENT
                             })
-                            .inner_margin(egui::Margin::symmetric(8, 6));
+                            .inner_margin(egui::Margin::symmetric(10, 8));
                         let resp = frame
                             .show(ui, |ui| {
                                 ui.set_width(ui.available_width());
                                 ui.horizontal(|ui| {
-                                    let label = format!("📁 {name}");
-                                    let row_resp = ui.add(
-                                        egui::Label::new(egui::RichText::new(label).strong())
-                                            .sense(egui::Sense::click()),
-                                    );
-                                    ui.label(format!(
-                                        "{count} command{}",
+                                    let label = format!(
+                                        "{name}  ·  {count} command{}",
                                         if count == 1 { "" } else { "s" }
-                                    ));
+                                    );
+                                    let click_width = (ui.available_width() - 100.0).max(120.0);
+                                    let row_resp = ui.add_sized(
+                                        [click_width, 36.0],
+                                        egui::Button::new(egui::RichText::new(label).strong())
+                                            .selected(is_selected),
+                                    );
                                     ui.with_layout(
                                         egui::Layout::right_to_left(egui::Align::Center),
                                         |ui| {
@@ -762,6 +763,7 @@ fn show_editor(ui: &mut egui::Ui, state: &mut ConfigState, category: &str, index
                     ui.add(
                         egui::TextEdit::multiline(&mut editor.draft.command)
                             .code_editor()
+                            .lock_focus(false)
                             .desired_width(f32::INFINITY)
                             .desired_rows(4),
                     );
@@ -815,8 +817,9 @@ fn draw_modal(
             let resp = egui::Modal::new(modal_id("modal_add_category")).show(ui.ctx(), |ui| {
                 ui.heading("New category");
                 ui.label("Category name:");
-                let resp = ui.text_edit_singleline(&mut name);
-                if resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+                ui.text_edit_singleline(&mut name);
+                let enter = ui.input(|i| i.key_pressed(egui::Key::Enter));
+                if enter {
                     ok = true;
                 }
                 if let Some(err) = &error {
@@ -866,7 +869,7 @@ fn draw_modal(
                         ui.close();
                     }
                 });
-            if resp.should_close() {
+            if resp.should_close() || ui.input(|i| i.key_pressed(egui::Key::Enter)) {
                 state.modal = None;
             }
         }
@@ -892,7 +895,7 @@ fn draw_modal(
                     }
                 });
             });
-            if resp.should_close() || cancel {
+            if resp.should_close() || cancel || ui.input(|i| i.key_pressed(egui::Key::Enter)) {
                 state.modal = None;
             } else if confirm {
                 let _ = delete_category(
@@ -925,7 +928,7 @@ fn draw_modal(
                     }
                 });
             });
-            if resp.should_close() || cancel {
+            if resp.should_close() || cancel || ui.input(|i| i.key_pressed(egui::Key::Enter)) {
                 state.modal = None;
             } else if confirm {
                 state.delete_command(&category, index, visible_index);
@@ -947,7 +950,7 @@ fn draw_modal(
                     }
                 });
             });
-            if resp.should_close() || cancel {
+            if resp.should_close() || cancel || ui.input(|i| i.key_pressed(egui::Key::Enter)) {
                 state.modal = None;
             } else if discard {
                 state.modal = None;
@@ -962,7 +965,7 @@ fn draw_modal(
                     ui.close();
                 }
             });
-            if resp.should_close() {
+            if resp.should_close() || ui.input(|i| i.key_pressed(egui::Key::Enter)) {
                 state.modal = None;
             }
         }

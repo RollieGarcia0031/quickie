@@ -372,7 +372,7 @@ fn draw_results(
                     Row::Category { name, count } => {
                         let label =
                             format!("{name}   {count} item{}", if count == 1 { "" } else { "s" });
-                        let resp = selectable_row(ui, &label, is_selected, None);
+                        let resp = selectable_row(ui, row_idx, &label, is_selected, None);
                         if resp.clicked() {
                             clicked = Some(row_idx);
                             activate = Some(row_idx);
@@ -381,6 +381,7 @@ fn draw_results(
                     Row::Back => {
                         let resp = selectable_row(
                             ui,
+                            row_idx,
                             "‹ All categories",
                             is_selected,
                             Some(Color32::GRAY),
@@ -394,6 +395,7 @@ fn draw_results(
                         if let Some(cmd) = db.commands.get(index) {
                             let resp = entry_row(
                                 ui,
+                                row_idx,
                                 cmd,
                                 is_selected,
                                 &state.parsed_query,
@@ -450,6 +452,7 @@ fn draw_results(
 
 fn selectable_row(
     ui: &mut egui::Ui,
+    row_idx: usize,
     text: &str,
     selected: bool,
     color: Option<Color32>,
@@ -465,12 +468,17 @@ fn selectable_row(
     }
     let resp = egui::Frame::new()
         .fill(fill)
-        .inner_margin(egui::Margin::symmetric(8, 6))
+        .inner_margin(egui::Margin::symmetric(12, 9))
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
-            ui.add(egui::Label::new(text).sense(Sense::click()))
+            ui.add(egui::Label::new(text));
         })
-        .inner;
+        .response;
+    let resp = ui.interact(
+        resp.rect,
+        ui.make_persistent_id(("selectable_row", row_idx)),
+        Sense::click(),
+    );
     if selected {
         resp.scroll_to_me(Some(egui::Align::Center));
     }
@@ -479,6 +487,7 @@ fn selectable_row(
 
 fn entry_row(
     ui: &mut egui::Ui,
+    row_idx: usize,
     cmd: &quickhelp_core::Command,
     selected: bool,
     query: &Query,
@@ -491,7 +500,7 @@ fn entry_row(
     };
     let frame = egui::Frame::new()
         .fill(fill)
-        .inner_margin(egui::Margin::symmetric(8, 6))
+        .inner_margin(egui::Margin::symmetric(12, 9))
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.vertical(|ui| {
@@ -547,7 +556,7 @@ fn entry_row(
             });
             ui.interact(
                 ui.min_rect(),
-                ui.make_persistent_id("entry_click"),
+                ui.make_persistent_id(("entry_click", row_idx)),
                 Sense::click(),
             )
         });
