@@ -35,6 +35,12 @@ fn matched(a: &[char], b: &[char], alo: usize, ahi: usize, blo: usize, bhi: usiz
     total
 }
 
+/// Finds the longest common contiguous block inside both ranges.
+///
+/// A rolling DP row stores the block length ending at each `j`, so every
+/// `(i, j)` pair costs constant time instead of rescanning the matching
+/// suffix. Ties keep the earliest start in `a`, then the earliest in `b`,
+/// matching the reference's scan order exactly.
 fn longest_block(
     a: &[char],
     b: &[char],
@@ -44,16 +50,34 @@ fn longest_block(
     bhi: usize,
 ) -> (usize, usize, usize) {
     let mut best = (alo, blo, 0);
-    for i in alo..ahi {
-        for j in blo..bhi {
-            let mut k = 0;
-            while i + k < ahi && j + k < bhi && a[i + k] == b[j + k] {
-                k += 1;
-            }
-            if k > best.2 {
-                best = (i, j, k);
+    if alo >= ahi || blo >= bhi {
+        return best;
+    }
+
+    let width = bhi - blo;
+    let mut previous = vec![0usize; width];
+    let mut current = vec![0usize; width];
+    for (i_offset, &a_char) in a[alo..ahi].iter().enumerate() {
+        let i = alo + i_offset;
+        for (j_offset, &b_char) in b[blo..bhi].iter().enumerate() {
+            let len = if a_char == b_char {
+                let left = if j_offset > 0 {
+                    previous[j_offset - 1]
+                } else {
+                    0
+                };
+                left + 1
+            } else {
+                0
+            };
+            current[j_offset] = len;
+            // `>` keeps the first cell in scan order, which is also the
+            // earliest block start for a fixed length.
+            if len > best.2 {
+                best = (i + 1 - len, blo + j_offset + 1 - len, len);
             }
         }
+        std::mem::swap(&mut previous, &mut current);
     }
     best
 }

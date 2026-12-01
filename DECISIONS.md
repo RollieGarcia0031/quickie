@@ -172,6 +172,10 @@ for the comparison build only.
   longest common block with a strict `>` comparison (earliest `i`, then earliest
   `j`), and recurses on both remainders. `FUZZ_MIN_RATIO`/`FUZZ_MIN_LEN` live in
   `fuzzy.rs` with it.
+- **The longest-block scan uses a rolling DP row.** Each `(i, j)` costs constant
+  time instead of extending every matching suffix; strict `>` still selects the
+  earliest start, and `tests/golden_fuzzy.rs` checks the result against a
+  literal quadratic oracle on random short strings.
 - **Word-score helpers stay private in `score.rs`.** `word_start_hit`,
   `is_word` and `words_of` are only used by `word_score`; the weights table and
   `CROSS_FIELD_REGEX_BASELINE` are public consts there.
