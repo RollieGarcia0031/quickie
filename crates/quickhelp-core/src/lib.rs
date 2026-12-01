@@ -10,7 +10,10 @@ pub mod storage;
 
 pub use categories::{CategoryError, CommandDatabase};
 pub use model::{Command, Kind, ModelError};
-pub use search::{parse_query, tokenize, Query};
+pub use search::{
+    match_score, parse_query, ranked_groups, ratio, search_commands, spans, tokenize, word_score,
+    Query, SearchIndex,
+};
 pub use settings::{
     legacy_candidate, resolve_data_file, Settings, SettingsError, SettingsLoad, Source,
     SETTINGS_VERSION,

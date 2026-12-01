@@ -66,7 +66,7 @@ Spec references like (SPEC 7.4) point into `SPEC.md`. Feature IDs (M1, S4, C3, .
 - `tests/golden_search.rs` (second part): for every case, every `results[i]` entry's `match_score` is within 1e-3 of `score`.
 - Unit tests: word-start vs substring vs exact weights (e.g. `word_score("Merge video","merge",100,false) == 80.0`; `word_score("merge","merge",100,false) == 100.0`; `word_score("remerge","merge",100,false) == 45.0`).
 
-### [ ] T8. Search driver, groups, spans (`search/mod.rs`, `groups.rs`, `spans.rs`) (S8, S9, M4, M5)
+### [x] T8. Search driver, groups, spans (`search/mod.rs`, `groups.rs`, `spans.rs`) (S8, S9, M4, M5)
 **Do** `search_commands`, `ranked_groups`, `spans` (SPEC 7.5, 7.8, 7.6), and `SearchIndex` (precomputed lowercase fields, SPEC 7.7). The index must produce identical results to the naive path.
 **Accept**
 - Golden: for every case the returned **index order equals** `results` order, `groups` equals `ranked_groups` output, `golden_spans` passes (convert byte offsets to char offsets).

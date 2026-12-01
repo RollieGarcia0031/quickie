@@ -184,3 +184,34 @@ for the comparison build only.
 - **`match_score` reads the borrowed `SearchFields`.** The `tags` join happens
   only for regex queries, keeping literal scoring allocation-free until the
   T8 `SearchIndex` precomputes the lowercase fields.
+
+## T8: Search driver, groups, spans, index (2026-12-01)
+
+- **Scoring is split into three reusable paths.** `word_score_lower` scores an
+  already-lowercased field, `literal_score` handles tokens, the phrase bonus and
+  tag filters, and `regex_score` handles patterns. Public `word_score` and
+  `match_score` keep their T7 behavior; `match_score` is the naive reference.
+- **`SearchIndex` stores lowercase fields only.** Literal queries reuse them, so
+  scores and order match the naive path exactly (checked for all 90 cases with
+  `<= 1e-12`). Regex queries score the original fields through
+  `Command::search_fields()`, because case-sensitive patterns may not match the
+  lowercased text; the regex path therefore stays on the naive implementation.
+- **The index falls back instead of panicking.** `SearchIndex::match_score` and
+  `search` read the caller's `commands` slice, so a shorter slice or an
+  out-of-range index returns 0 rather than indexing out of bounds.
+- **Ranking is score descending, then original index ascending.** `total_cmp`
+  gives a total order over `f64`; a stable sort keeps insertion order for equal
+  keys, and the explicit index tie-break makes the order independent of the
+  sort's stability guarantees.
+- **Groups follow the registry first-seen order.** `category_key` (already the
+  reference's `ckey`) seeds the order, categories seen only in results are
+  appended with their entry spelling, and live groups are ordered by their best
+  ranked index. Out-of-range indices are skipped.
+- **`spans` returns byte offsets.** Both ends come from `regex` matches and are
+  always char boundaries; the golden test converts them to the fixture's char
+  indices. Literal tokens are escaped and matched case-insensitively; empty
+  tokens and zero-width regex matches are dropped before merging.
+- **Performance is informational, not a test gate.** `examples/bench_search.rs`
+  generates 5,000 deterministic entries; release timing on the development
+  machine is roughly 17 ms for `docker deploy` and 7 ms for `/docker/i` per
+  query, dominated by fuzzy word scoring on multi-token literal queries.
