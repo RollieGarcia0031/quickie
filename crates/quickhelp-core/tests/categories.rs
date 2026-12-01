@@ -2,11 +2,11 @@
 
 use quickhelp_core::categories::{
     add_category, category_key, commands_in, count_commands, delete_category, find_name,
-    merge_categories, move_category, rename_category, same_category, validate_new_name,
-    CategoryError, CommandDatabase,
+    merge_categories, move_category, next_selection_after_delete, rename_category, same_category,
+    swap_within_category, validate_new_name, CategoryError, CommandDatabase,
 };
 use quickhelp_core::model::DEFAULT_CATEGORY;
-use quickhelp_core::Command;
+use quickhelp_core::{commit_entry, Command, CommandStore, EntryDraft, Kind};
 
 fn names(items: &[&str]) -> Vec<String> {
     items.iter().map(|item| item.to_string()).collect()
@@ -379,4 +379,115 @@ fn command_database_normalize_repairs_registry_and_entries() {
 
     assert_eq!(database.categories, names(&["b", "A", DEFAULT_CATEGORY]));
     assert_eq!(spellings(&database.commands), vec!["A", DEFAULT_CATEGORY]);
+}
+
+fn titled(category: &str, title: &str) -> Command {
+    Command {
+        category: category.to_string(),
+        title: title.to_string(),
+        ..Command::default()
+    }
+}
+
+fn titles_in<'a>(commands: &'a [Command], category: &str) -> Vec<&'a str> {
+    commands
+        .iter()
+        .filter(|command| same_category(&command.category, category))
+        .map(|command| command.title.as_str())
+        .collect()
+}
+
+#[test]
+fn swap_within_category_reorders_only_its_entries() {
+    let mut commands = vec![
+        titled("Video", "A"),
+        titled("Git", "G1"),
+        titled("Video", "B"),
+        titled("Video", "C"),
+        titled("Git", "G2"),
+    ];
+
+    assert!(swap_within_category(&mut commands, "VIDEO", 0, 2));
+
+    let all: Vec<&str> = commands.iter().map(|c| c.title.as_str()).collect();
+    assert_eq!(all, vec!["B", "G1", "A", "C", "G2"]);
+    assert_eq!(titles_in(&commands, "Video"), vec!["B", "A", "C"]);
+    assert_eq!(titles_in(&commands, "Git"), vec!["G1", "G2"]);
+}
+
+#[test]
+fn swap_within_category_rejects_invalid_positions() {
+    let mut commands = vec![
+        titled("Video", "A"),
+        titled("Git", "G1"),
+        titled("Video", "B"),
+    ];
+
+    assert!(!swap_within_category(&mut commands, "Video", 0, 0));
+    assert!(!swap_within_category(&mut commands, "Video", 0, 99));
+    assert!(!swap_within_category(&mut commands, "Video", 99, 0));
+    assert!(!swap_within_category(&mut commands, "Video", 0, 1));
+    assert!(!swap_within_category(&mut commands, "Nope", 0, 2));
+    assert_eq!(titles_in(&commands, "Video"), vec!["A", "B"]);
+}
+
+#[test]
+fn next_selection_after_delete_keeps_index_or_falls_back() {
+    assert_eq!(next_selection_after_delete(2, 0), Some(0));
+    assert_eq!(next_selection_after_delete(2, 1), Some(1));
+    assert_eq!(next_selection_after_delete(2, 2), Some(1));
+    assert_eq!(next_selection_after_delete(0, 0), None);
+}
+
+#[test]
+fn edited_entry_with_unknown_keys_survives_save_and_load() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = CommandStore::new(dir.path().join("commands.json"));
+
+    let mut command = Command {
+        category: " Web ".to_string(),
+        title: "Old".to_string(),
+        description: " old description ".to_string(),
+        command: " old command ".to_string(),
+        notes: " old notes ".to_string(),
+        kind: Kind::Command,
+        keywords: vec!["one".to_string()],
+        extra: serde_json::Map::from_iter([(
+            "x_custom".to_string(),
+            serde_json::json!({"keep": true}),
+        )]),
+    };
+    let draft = EntryDraft {
+        title: "   ".to_string(),
+        description: " new description ".to_string(),
+        command: " https://example.com ".to_string(),
+        notes: " new notes ".to_string(),
+        keywords: "a, A, b,,".to_string(),
+        kind: Kind::Url,
+    };
+
+    commit_entry(&mut command, &draft);
+    assert_eq!(command.title, "Untitled");
+    assert_eq!(command.category, "Web");
+    assert_eq!(command.keywords, vec!["a", "b"]);
+
+    let database = CommandDatabase {
+        categories: names(&["Web", DEFAULT_CATEGORY]),
+        commands: vec![command],
+    };
+    store.save(&database).unwrap();
+
+    let loaded = store.load().unwrap();
+    let reloaded = &loaded.commands[0];
+    assert_eq!(reloaded.title, "Untitled");
+    assert_eq!(reloaded.category, "Web");
+    assert_eq!(reloaded.description, "new description");
+    assert_eq!(reloaded.command, "https://example.com");
+    assert_eq!(reloaded.notes, "new notes");
+    assert_eq!(reloaded.keywords, vec!["a", "b"]);
+    assert_eq!(reloaded.kind, Kind::Url);
+    assert_eq!(
+        reloaded.extra.get("x_custom"),
+        Some(&serde_json::json!({"keep": true}))
+    );
 }

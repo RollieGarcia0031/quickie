@@ -305,6 +305,7 @@ impl App {
         let Mode::Config(state) = &mut self.mode else {
             return;
         };
+        state.commit_editor();
         let mut db = state.db.clone();
         db.normalize();
         match self.store.save(&db) {

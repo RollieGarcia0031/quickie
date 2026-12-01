@@ -1,6 +1,8 @@
 //! Golden and edge-case tests for the entry model.
 
-use quickhelp_core::model::{normalize_name, Command, Kind, ModelError, DEFAULT_CATEGORY};
+use quickhelp_core::model::{
+    commit_entry, normalize_name, Command, EntryDraft, Kind, ModelError, DEFAULT_CATEGORY,
+};
 use serde_json::{json, Value};
 
 const MODEL_CASES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../golden/model_cases.json");
@@ -171,4 +173,54 @@ fn search_fields_expose_the_six_search_texts() {
     assert_eq!(fields.command, "cmd");
     assert_eq!(fields.notes, "N");
     assert_eq!(fields.tags(), "one two");
+}
+
+#[test]
+fn editor_commit_normalizes_title_and_keywords() {
+    let mut command = Command {
+        category: " Web ".to_string(),
+        extra: [("x_custom".to_string(), json!("keep"))]
+            .into_iter()
+            .collect(),
+        ..Command::default()
+    };
+    let draft = EntryDraft {
+        title: "   ".to_string(),
+        description: "  description  ".to_string(),
+        command: "  command  ".to_string(),
+        notes: "  notes  ".to_string(),
+        keywords: "a, A, b,,".to_string(),
+        kind: Kind::Url,
+    };
+
+    commit_entry(&mut command, &draft);
+
+    assert_eq!(command.title, "Untitled");
+    assert_eq!(command.description, "description");
+    assert_eq!(command.command, "command");
+    assert_eq!(command.notes, "notes");
+    assert_eq!(command.keywords, vec!["a", "b"]);
+    assert_eq!(command.kind, Kind::Url);
+    assert_eq!(command.category, "Web");
+    assert_eq!(command.extra.get("x_custom"), Some(&json!("keep")));
+}
+
+#[test]
+fn editor_commit_keeps_explicit_titles_and_defaults_empty_category() {
+    let mut command = Command::default();
+    let draft = EntryDraft {
+        title: "  My command  ".to_string(),
+        description: String::new(),
+        command: String::new(),
+        notes: String::new(),
+        keywords: String::new(),
+        kind: Kind::Command,
+    };
+
+    commit_entry(&mut command, &draft);
+
+    assert_eq!(command.title, "My command");
+    assert_eq!(command.category, DEFAULT_CATEGORY);
+    assert!(command.keywords.is_empty());
+    assert_eq!(command.kind, Kind::Command);
 }

@@ -3,29 +3,55 @@
 use eframe::egui;
 
 use quickhelp_core::categories::{
-    add_category, count_commands, delete_category, move_category, validate_new_name,
+    add_category, commands_in, count_commands, delete_category, move_category,
+    next_selection_after_delete, swap_within_category, validate_new_name,
 };
-use quickhelp_core::model::DEFAULT_CATEGORY;
-use quickhelp_core::CommandDatabase;
+use quickhelp_core::model::{DEFAULT_CATEGORY, DEFAULT_TITLE};
+use quickhelp_core::{commit_entry, Command, CommandDatabase, EntryDraft, Kind};
 
 use crate::app::Action;
+use crate::ui::widgets;
 
 /// Which configure page is active.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Page {
     Categories,
     Commands { category: String },
+    Editor { category: String, index: usize },
     Settings,
+}
+
+/// Editor string buffers, committed when the editor is left.
+#[derive(Debug, Clone)]
+struct EditorState {
+    draft: EntryDraft,
+    focus_title: bool,
 }
 
 /// Modal/dialog state inside configure.
 #[derive(Debug, Clone)]
 enum Modal {
-    AddCategory { name: String, error: Option<String> },
-    AddCategoryError { message: String },
-    DeleteCategory { name: String, count: usize },
+    AddCategory {
+        name: String,
+        error: Option<String>,
+    },
+    AddCategoryError {
+        message: String,
+    },
+    DeleteCategory {
+        name: String,
+        count: usize,
+    },
+    DeleteCommand {
+        title: String,
+        category: String,
+        index: usize,
+        visible_index: usize,
+    },
     DiscardChanges,
-    SaveError { message: String },
+    SaveError {
+        message: String,
+    },
 }
 
 /// Clone-based configure state. Nothing touches disk until Save.
@@ -35,7 +61,9 @@ pub struct ConfigState {
     pub db: CommandDatabase,
     pub page: Page,
     pub selected_category: Option<String>,
+    pub selected_command: Option<usize>,
     modal: Option<Modal>,
+    editor: Option<EditorState>,
     scroll_selected_into_view: bool,
 }
 
@@ -47,13 +75,21 @@ impl ConfigState {
             db,
             page: Page::Categories,
             selected_category,
+            selected_command: None,
             modal: None,
+            editor: None,
             scroll_selected_into_view: true,
         }
     }
 
     pub fn is_dirty(&self) -> bool {
-        self.db != self.original
+        let mut current = self.db.clone();
+        if let (Page::Editor { index, .. }, Some(editor)) = (&self.page, &self.editor) {
+            if let Some(entry) = current.commands.get_mut(*index) {
+                commit_entry(entry, &editor.draft);
+            }
+        }
+        current != self.original
     }
 
     fn selected_index(&self) -> Option<usize> {
@@ -71,6 +107,68 @@ impl ConfigState {
         }
         self.selected_category = self.db.categories.first().cloned();
     }
+
+    fn open_commands(&mut self, category: String) {
+        self.selected_command = commands_in(&self.db.commands, &category).first().copied();
+        self.page = Page::Commands { category };
+        self.scroll_selected_into_view = true;
+    }
+
+    fn open_editor(&mut self, category: String, index: usize, select_all: bool) {
+        let Some(command) = self.db.commands.get(index) else {
+            return;
+        };
+        self.editor = Some(EditorState {
+            draft: EntryDraft::from_command(command),
+            focus_title: select_all,
+        });
+        self.selected_command = Some(index);
+        self.page = Page::Editor { category, index };
+    }
+
+    /// Commits the active editor buffers into the cloned database.
+    pub fn commit_editor(&mut self) {
+        let index = match &self.page {
+            Page::Editor { index, .. } => *index,
+            _ => return,
+        };
+        let Some(draft) = self.editor.as_ref().map(|editor| editor.draft.clone()) else {
+            return;
+        };
+        if let Some(entry) = self.db.commands.get_mut(index) {
+            commit_entry(entry, &draft);
+        }
+    }
+
+    fn leave_editor(&mut self) {
+        let Page::Editor { category, .. } = self.page.clone() else {
+            return;
+        };
+        self.commit_editor();
+        self.editor = None;
+        self.page = Page::Commands { category };
+    }
+
+    fn add_command(&mut self, category: &str) {
+        let index = self.db.commands.len();
+        self.db.commands.push(Command {
+            category: category.to_string(),
+            title: "New command".to_string(),
+            ..Command::default()
+        });
+        self.open_editor(category.to_string(), index, true);
+    }
+
+    fn delete_command(&mut self, category: &str, index: usize, visible_index: usize) {
+        if index >= self.db.commands.len() {
+            return;
+        }
+        self.db.commands.remove(index);
+        let visible = commands_in(&self.db.commands, category);
+        self.selected_command = next_selection_after_delete(visible.len(), visible_index)
+            .and_then(|position| visible.get(position).copied());
+        self.scroll_selected_into_view = true;
+    }
 }
 
 /// Actions emitted by configure view.
@@ -87,12 +185,13 @@ pub fn show(ui: &mut egui::Ui, state: &mut ConfigState) -> (Vec<Action>, Option<
     // Esc behavior
     let escape = ui.input(|i| i.key_pressed(egui::Key::Escape));
     if escape && state.modal.is_none() {
-        match &state.page {
+        match state.page.clone() {
             Page::Categories => {
                 if !state.is_dirty() {
                     config_action = Some(ConfigAction::Close);
                 }
             }
+            Page::Editor { .. } => state.leave_editor(),
             Page::Commands { .. } | Page::Settings => {
                 state.page = Page::Categories;
             }
@@ -105,10 +204,11 @@ pub fn show(ui: &mut egui::Ui, state: &mut ConfigState) -> (Vec<Action>, Option<
             let back_label = match &state.page {
                 Page::Categories => "‹ Back",
                 Page::Commands { .. } => "‹ Categories",
+                Page::Editor { .. } => "‹ Commands",
                 Page::Settings => "‹ Back",
             };
             if ui.button(back_label).clicked() {
-                match &state.page {
+                match state.page.clone() {
                     Page::Categories => {
                         if state.is_dirty() {
                             state.modal = Some(Modal::DiscardChanges);
@@ -116,6 +216,7 @@ pub fn show(ui: &mut egui::Ui, state: &mut ConfigState) -> (Vec<Action>, Option<
                             config_action = Some(ConfigAction::Close);
                         }
                     }
+                    Page::Editor { .. } => state.leave_editor(),
                     Page::Commands { .. } | Page::Settings => {
                         state.page = Page::Categories;
                     }
@@ -129,12 +230,16 @@ pub fn show(ui: &mut egui::Ui, state: &mut ConfigState) -> (Vec<Action>, Option<
                 Page::Commands { category } => {
                     ui.label(format!("Categories › Commands in {category}"));
                 }
+                Page::Editor { .. } => {
+                    ui.label(format!("Commands › Configure · {}", editor_title(state)));
+                }
                 Page::Settings => {
                     ui.label("Settings");
                 }
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if ui.button("Settings").clicked() {
+                    state.commit_editor();
                     state.page = Page::Settings;
                 }
             });
@@ -158,6 +263,7 @@ pub fn show(ui: &mut egui::Ui, state: &mut ConfigState) -> (Vec<Action>, Option<
                     .add_enabled(save_enabled, egui::Button::new("Save Changes"))
                     .clicked()
                 {
+                    state.commit_editor();
                     actions.push(Action::SaveConfig);
                 }
             });
@@ -165,12 +271,17 @@ pub fn show(ui: &mut egui::Ui, state: &mut ConfigState) -> (Vec<Action>, Option<
         ui.add_space(6.0);
     });
 
-    egui::CentralPanel::default().show(ui, |ui| match &state.page {
+    if let Page::Commands { category } = state.page.clone() {
+        egui::Panel::bottom("config_cmd_controls").show(ui, |ui| {
+            show_command_controls(ui, state, &category);
+        });
+    }
+
+    let page = state.page.clone();
+    egui::CentralPanel::default().show(ui, |ui| match page {
         Page::Categories => show_categories(ui, state),
-        Page::Commands { category } => {
-            ui.heading(format!("Commands in {category}"));
-            ui.label("Commands page will be implemented in T13.");
-        }
+        Page::Commands { category } => show_commands(ui, state, &category),
+        Page::Editor { category, index } => show_editor(ui, state, &category, index),
         Page::Settings => {
             ui.heading("Settings");
             ui.label("Settings page will be implemented in T14.");
@@ -310,13 +421,349 @@ fn show_categories(ui: &mut egui::Ui, state: &mut ConfigState) {
         state.modal = Some(Modal::DeleteCategory { name, count });
     }
     if let Some(name) = open_category {
-        state.page = Page::Commands { category: name };
+        state.open_commands(name);
     }
 }
 
 #[allow(deprecated)]
 fn modal_id(name: &str) -> egui::Id {
     egui::Id::new(name)
+}
+
+fn editor_title(state: &ConfigState) -> String {
+    state
+        .editor
+        .as_ref()
+        .map(|editor| {
+            let title = editor.draft.title.trim();
+            if title.is_empty() {
+                DEFAULT_TITLE.to_string()
+            } else {
+                title.to_string()
+            }
+        })
+        .unwrap_or_else(|| DEFAULT_TITLE.to_string())
+}
+
+fn show_commands(ui: &mut egui::Ui, state: &mut ConfigState, category: &str) {
+    let count = count_commands(&state.db.commands, category);
+    ui.horizontal(|ui| {
+        ui.heading(format!("Commands in {category}"));
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            ui.label(format!(
+                "{count} command{}",
+                if count == 1 { "" } else { "s" }
+            ));
+        });
+    });
+    ui.add_space(8.0);
+
+    let visible = commands_in(&state.db.commands, category);
+    let selected_command = state.selected_command;
+    let selected_pos =
+        selected_command.and_then(|selected| visible.iter().position(|&index| index == selected));
+
+    let mut clicked_selection = None;
+    let mut double_clicked = None;
+
+    egui::ScrollArea::vertical()
+        .id_salt("config_commands")
+        .auto_shrink([false, false])
+        .show(ui, |ui| {
+            if visible.is_empty() {
+                egui::Frame::group(ui.style())
+                    .inner_margin(12)
+                    .show(ui, |ui| {
+                        ui.strong("No commands in this category yet");
+                        ui.label("Click '+ Add' below to create your first command.");
+                    });
+                return;
+            }
+
+            for (pos, &index) in visible.iter().enumerate() {
+                let Some(command) = state.db.commands.get(index) else {
+                    continue;
+                };
+                let is_selected = selected_pos == Some(pos);
+                let fill = if is_selected {
+                    ui.visuals().selection.bg_fill
+                } else {
+                    egui::Color32::TRANSPARENT
+                };
+                let resp = egui::Frame::new()
+                    .fill(fill)
+                    .inner_margin(egui::Margin::symmetric(8, 6))
+                    .show(ui, |ui| {
+                        ui.set_width(ui.available_width());
+                        ui.vertical(|ui| {
+                            ui.horizontal(|ui| {
+                                ui.strong(&command.title);
+                                ui.with_layout(
+                                    egui::Layout::right_to_left(egui::Align::Center),
+                                    |ui| {
+                                        ui.small(if command.kind.is_url() { "URL" } else { "CLI" });
+                                    },
+                                );
+                            });
+                            let snippet = widgets::first_line(&command.command);
+                            if !snippet.is_empty() {
+                                ui.label(egui::RichText::new(snippet).monospace().weak());
+                            }
+                            if !command.description.is_empty() {
+                                ui.label(egui::RichText::new(&command.description).weak());
+                            }
+                        });
+                        ui.interact(
+                            ui.min_rect(),
+                            ui.make_persistent_id(("config_command_row", index)),
+                            egui::Sense::click(),
+                        )
+                    })
+                    .inner;
+
+                if resp.clicked() {
+                    clicked_selection = Some(index);
+                }
+                if resp.double_clicked() {
+                    clicked_selection = Some(index);
+                    double_clicked = Some(index);
+                }
+                if is_selected && state.scroll_selected_into_view {
+                    resp.scroll_to_me(Some(egui::Align::Center));
+                }
+            }
+        });
+
+    if let Some(index) = double_clicked {
+        state.open_editor(category.to_string(), index, false);
+        return;
+    }
+    if let Some(index) = clicked_selection {
+        state.selected_command = Some(index);
+    }
+    state.scroll_selected_into_view = false;
+}
+
+fn show_command_controls(ui: &mut egui::Ui, state: &mut ConfigState, category: &str) {
+    let visible = commands_in(&state.db.commands, category);
+    let selected_command = state.selected_command;
+    let selected_pos =
+        selected_command.and_then(|selected| visible.iter().position(|&index| index == selected));
+
+    let mut add = false;
+    let mut configure = None;
+    let mut move_up = None;
+    let mut move_down = None;
+    let mut delete = None;
+
+    ui.add_space(8.0);
+    ui.horizontal(|ui| {
+        if ui.button("+ Add").clicked() {
+            add = true;
+        }
+        if ui
+            .add_enabled(selected_pos.is_some(), egui::Button::new("Configure"))
+            .clicked()
+        {
+            configure = selected_command;
+        }
+        if ui
+            .add_enabled(
+                selected_pos.is_some_and(|pos| pos > 0),
+                egui::Button::new("Up"),
+            )
+            .clicked()
+        {
+            move_up = selected_command;
+        }
+        if ui
+            .add_enabled(
+                selected_pos.is_some_and(|pos| pos + 1 < visible.len()),
+                egui::Button::new("Down"),
+            )
+            .clicked()
+        {
+            move_down = selected_command;
+        }
+        if ui
+            .add_enabled(selected_pos.is_some(), egui::Button::new("Delete"))
+            .clicked()
+        {
+            if let (Some(index), Some(pos)) = (selected_command, selected_pos) {
+                delete = Some((index, pos));
+            }
+        }
+    });
+    ui.add_space(4.0);
+    ui.label(egui::RichText::new("Tip: Double-click any command to configure its details.").weak());
+    ui.add_space(4.0);
+
+    if add {
+        state.add_command(category);
+        return;
+    }
+    if let Some(index) = configure {
+        state.open_editor(category.to_string(), index, false);
+        return;
+    }
+
+    let mut moved = false;
+    if let Some(index) = move_up {
+        if let Some(pos) = selected_pos {
+            if pos > 0 {
+                let target = visible[pos - 1];
+                if swap_within_category(&mut state.db.commands, category, index, target) {
+                    state.selected_command = Some(target);
+                    moved = true;
+                }
+            }
+        }
+    }
+    if let Some(index) = move_down {
+        if let Some(pos) = selected_pos {
+            if let Some(&target) = visible.get(pos + 1) {
+                if swap_within_category(&mut state.db.commands, category, index, target) {
+                    state.selected_command = Some(target);
+                    moved = true;
+                }
+            }
+        }
+    }
+
+    if let Some((index, visible_index)) = delete {
+        if let Some(command) = state.db.commands.get(index) {
+            state.modal = Some(Modal::DeleteCommand {
+                title: command.title.clone(),
+                category: category.to_string(),
+                index,
+                visible_index,
+            });
+        }
+    }
+
+    state.scroll_selected_into_view |= moved;
+}
+
+fn show_editor(ui: &mut egui::Ui, state: &mut ConfigState, category: &str, index: usize) {
+    let _ = index;
+    if state.editor.is_none() {
+        state.page = Page::Commands {
+            category: category.to_string(),
+        };
+        return;
+    }
+    let Some(editor) = state.editor.as_mut() else {
+        return;
+    };
+
+    egui::ScrollArea::vertical()
+        .id_salt("config_editor")
+        .auto_shrink([false, false])
+        .show(ui, |ui| {
+            egui::Frame::group(ui.style())
+                .inner_margin(10)
+                .show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    ui.strong("General Information");
+                    ui.add_space(6.0);
+
+                    ui.horizontal(|ui| {
+                        ui.label("Category:");
+                        ui.strong(category);
+                        ui.small("fixed");
+                    });
+                    ui.add_space(6.0);
+                    ui.horizontal(|ui| {
+                        ui.label("Type:");
+                        egui::ComboBox::from_id_salt("editor_kind")
+                            .selected_text(kind_label(editor.draft.kind))
+                            .show_ui(ui, |ui| {
+                                ui.selectable_value(
+                                    &mut editor.draft.kind,
+                                    Kind::Command,
+                                    "Shell Command",
+                                );
+                                ui.selectable_value(
+                                    &mut editor.draft.kind,
+                                    Kind::Url,
+                                    "Web Link (URL)",
+                                );
+                            });
+                    });
+                    ui.add_space(6.0);
+
+                    ui.label("Title");
+                    let mut title_output = egui::TextEdit::singleline(&mut editor.draft.title)
+                        .hint_text("e.g. Convert MP4 to GIF")
+                        .desired_width(f32::INFINITY)
+                        .show(ui);
+                    if editor.focus_title {
+                        let title_id = title_output.response.id;
+                        title_output.response.request_focus();
+                        title_output.state.cursor.set_char_range(Some(
+                            egui::text::CCursorRange::select_all_str(&editor.draft.title),
+                        ));
+                        title_output.state.store(ui.ctx(), title_id);
+                        editor.focus_title = false;
+                    }
+                    ui.add_space(6.0);
+
+                    ui.label("Description");
+                    ui.add(
+                        egui::TextEdit::multiline(&mut editor.draft.description)
+                            .desired_width(f32::INFINITY)
+                            .desired_rows(3),
+                    );
+                });
+
+            ui.add_space(8.0);
+
+            egui::Frame::group(ui.style())
+                .inner_margin(10)
+                .show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    ui.strong("Command / Action");
+                    ui.add_space(6.0);
+                    ui.label("Command / URL");
+                    ui.add(
+                        egui::TextEdit::multiline(&mut editor.draft.command)
+                            .code_editor()
+                            .desired_width(f32::INFINITY)
+                            .desired_rows(4),
+                    );
+                });
+
+            ui.add_space(8.0);
+
+            egui::Frame::group(ui.style())
+                .inner_margin(10)
+                .show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    ui.strong("Tags & Notes");
+                    ui.add_space(6.0);
+                    ui.label("Tags / Keywords");
+                    ui.add(
+                        egui::TextEdit::singleline(&mut editor.draft.keywords)
+                            .hint_text("comma separated")
+                            .desired_width(f32::INFINITY),
+                    );
+                    ui.add_space(6.0);
+                    ui.label("Notes");
+                    ui.add(
+                        egui::TextEdit::multiline(&mut editor.draft.notes)
+                            .desired_width(f32::INFINITY)
+                            .desired_rows(4),
+                    );
+                });
+        });
+}
+
+fn kind_label(kind: Kind) -> &'static str {
+    if kind.is_url() {
+        "Web Link (URL)"
+    } else {
+        "Shell Command"
+    }
 }
 
 fn draw_modal(
@@ -361,9 +808,7 @@ fn draw_modal(
                             });
                         } else {
                             state.selected_category = Some(normalized.clone());
-                            state.page = Page::Commands {
-                                category: normalized,
-                            };
+                            state.open_commands(normalized);
                             state.modal = None;
                         }
                     }
@@ -426,6 +871,33 @@ fn draw_modal(
                 state.modal = None;
             }
         }
+        Modal::DeleteCommand {
+            title,
+            category,
+            index,
+            visible_index,
+        } => {
+            let mut confirm = false;
+            let mut cancel = false;
+            let resp = egui::Modal::new(modal_id("modal_delete_command")).show(ui.ctx(), |ui| {
+                ui.heading(format!("Delete command \"{title}\"?"));
+                ui.label(format!("It will be removed from {category}."));
+                ui.horizontal(|ui| {
+                    if ui.button("Cancel").clicked() {
+                        cancel = true;
+                    }
+                    if ui.button("Delete").clicked() {
+                        confirm = true;
+                    }
+                });
+            });
+            if resp.should_close() || cancel {
+                state.modal = None;
+            } else if confirm {
+                state.delete_command(&category, index, visible_index);
+                state.modal = None;
+            }
+        }
         Modal::DiscardChanges => {
             let mut discard = false;
             let mut cancel = false;
@@ -466,5 +938,123 @@ fn draw_modal(
 impl ConfigState {
     pub fn set_save_error(&mut self, message: String) {
         self.modal = Some(Modal::SaveError { message });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn command(category: &str, title: &str) -> Command {
+        Command {
+            category: category.to_string(),
+            title: title.to_string(),
+            ..Command::default()
+        }
+    }
+
+    fn state() -> ConfigState {
+        let db = CommandDatabase {
+            categories: vec!["Video".to_string(), "Web".to_string()],
+            commands: vec![
+                command("Video", "First"),
+                command("Web", "Link"),
+                command("Video", "Second"),
+            ],
+        };
+        ConfigState::new(db)
+    }
+
+    #[test]
+    fn add_command_opens_a_selected_editor_on_a_new_entry() {
+        let mut state = state();
+        state.open_commands("Video".to_string());
+        state.add_command("Video");
+
+        assert!(matches!(state.page, Page::Editor { .. }));
+        assert_eq!(state.selected_command, Some(3));
+        let editor = state.editor.as_ref().expect("editor");
+        assert_eq!(editor.draft.title, "New command");
+        assert!(editor.focus_title);
+        assert_eq!(state.db.commands[3].category, "Video");
+    }
+
+    #[test]
+    fn committing_the_editor_normalizes_the_draft() {
+        let mut state = state();
+        state.open_editor("Video".to_string(), 0, false);
+        let editor = state.editor.as_mut().expect("editor");
+        editor.draft.title = "   ".to_string();
+        editor.draft.keywords = "a, A, b,,".to_string();
+        editor.draft.command = "  https://example.com  ".to_string();
+        editor.draft.kind = Kind::Url;
+
+        state.commit_editor();
+
+        let entry = &state.db.commands[0];
+        assert_eq!(entry.title, "Untitled");
+        assert_eq!(entry.keywords, vec!["a", "b"]);
+        assert_eq!(entry.command, "https://example.com");
+        assert_eq!(entry.kind, Kind::Url);
+    }
+
+    #[test]
+    fn leaving_the_editor_returns_to_commands_and_keeps_the_changes() {
+        let mut state = state();
+        state.open_editor("Video".to_string(), 0, false);
+        state.editor.as_mut().expect("editor").draft.title = " Renamed ".to_string();
+
+        state.leave_editor();
+
+        assert_eq!(
+            state.page,
+            Page::Commands {
+                category: "Video".to_string()
+            }
+        );
+        assert_eq!(state.db.commands[0].title, "Renamed");
+        assert!(state.editor.is_none());
+    }
+
+    #[test]
+    fn deleting_a_command_selects_the_previous_entry_or_nothing() {
+        let mut state = state();
+        state.open_commands("Video".to_string());
+        let visible = commands_in(&state.db.commands, "Video");
+        assert_eq!(visible.len(), 2);
+
+        state.delete_command("Video", visible[1], 1);
+        assert_eq!(state.selected_command, Some(0));
+
+        let visible = commands_in(&state.db.commands, "Video");
+        assert_eq!(visible.len(), 1);
+        state.delete_command("Video", visible[0], 0);
+        assert_eq!(state.selected_command, None);
+        assert!(commands_in(&state.db.commands, "Video").is_empty());
+    }
+
+    #[test]
+    fn commit_editor_ignores_stale_buffers_outside_the_editor_page() {
+        let mut state = state();
+        state.open_editor("Video".to_string(), 0, false);
+        state.editor.as_mut().expect("editor").draft.title = "Discarded".to_string();
+        state.page = Page::Commands {
+            category: "Video".to_string(),
+        };
+
+        state.commit_editor();
+
+        assert_eq!(state.db.commands[0].title, "First");
+    }
+
+    #[test]
+    fn dirty_state_includes_uncommitted_editor_buffers() {
+        let mut state = state();
+        state.open_editor("Video".to_string(), 0, false);
+        assert!(!state.is_dirty());
+
+        state.editor.as_mut().expect("editor").draft.title = "Changed".to_string();
+
+        assert!(state.is_dirty());
     }
 }
