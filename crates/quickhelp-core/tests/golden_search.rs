@@ -1,19 +1,59 @@
-//! Golden fixtures and unit tests for query parsing (SPEC 7.1).
+//! Golden fixtures and unit tests for query parsing, scoring, ranking and groups.
 //!
-//! Scoring and span tests are added by T7 and T8.
+//! Span tests live in `golden_spans.rs`.
 
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use quickhelp_core::model::Command;
-use quickhelp_core::search::score::match_score;
-use quickhelp_core::search::{parse_query, tokenize};
-use serde_json::Value;
+use quickhelp_core::search::{
+    match_score, parse_query, ranked_groups, search_commands, spans, tokenize, SearchIndex,
+};
+use serde_json::{json, Value};
 
 const GOLDEN: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../golden");
 
 fn golden(name: &str) -> PathBuf {
     Path::new(GOLDEN).join(name)
+}
+
+fn sample_commands() -> Vec<Command> {
+    let loaded = fs::read_to_string(golden("sample_loaded.json")).expect("read loaded");
+    let loaded: Value = serde_json::from_str(&loaded).expect("parse loaded");
+    let commands: Vec<Command> = loaded["commands"]
+        .as_array()
+        .expect("commands array")
+        .iter()
+        .map(|entry| Command::from_value(entry).expect("command entry"))
+        .collect();
+    assert_eq!(commands.len(), 23, "sample entry count");
+    commands
+}
+
+fn sample_categories() -> Vec<String> {
+    let loaded = fs::read_to_string(golden("sample_loaded.json")).expect("read loaded");
+    let loaded: Value = serde_json::from_str(&loaded).expect("parse loaded");
+    loaded["categories"]
+        .as_array()
+        .expect("categories array")
+        .iter()
+        .map(|entry| entry.as_str().expect("category").to_string())
+        .collect()
+}
+
+fn golden_cases() -> Value {
+    let text = fs::read_to_string(golden("search_cases.json")).expect("read golden");
+    let root: Value = serde_json::from_str(&text).expect("parse golden");
+    assert_eq!(
+        root["cases"].as_array().expect("cases array").len(),
+        90,
+        "golden case count"
+    );
+    root
+}
+
+fn command(title: &str, category: &str) -> Command {
+    Command::from_value(&json!({ "title": title, "category": category })).expect("command")
 }
 
 fn strings(value: &Value) -> Vec<String> {
@@ -69,20 +109,9 @@ fn golden_parse_cases() {
 
 #[test]
 fn golden_match_scores() {
-    let text = fs::read_to_string(golden("search_cases.json")).expect("read golden");
-    let root: Value = serde_json::from_str(&text).expect("parse golden");
+    let root = golden_cases();
     let cases = root["cases"].as_array().expect("cases array");
-    assert_eq!(cases.len(), 90, "golden case count");
-
-    let loaded = fs::read_to_string(golden("sample_loaded.json")).expect("read loaded");
-    let loaded: Value = serde_json::from_str(&loaded).expect("parse loaded");
-    let commands: Vec<Command> = loaded["commands"]
-        .as_array()
-        .expect("commands array")
-        .iter()
-        .map(|entry| Command::from_value(entry).expect("command entry"))
-        .collect();
-    assert_eq!(commands.len(), 23, "sample entry count");
+    let commands = sample_commands();
 
     for case in cases {
         let raw = case["query"].as_str().expect("query");
@@ -97,6 +126,195 @@ fn golden_match_scores() {
             );
         }
     }
+}
+
+#[test]
+fn golden_orders_and_groups() {
+    let root = golden_cases();
+    let cases = root["cases"].as_array().expect("cases array");
+    let commands = sample_commands();
+    let categories = sample_categories();
+
+    for case in cases {
+        let raw = case["query"].as_str().expect("query");
+        let query = parse_query(raw);
+
+        let ranked = search_commands(&commands, &query);
+        let expected_order: Vec<usize> = case["results"]
+            .as_array()
+            .expect("results")
+            .iter()
+            .map(|result| result["index"].as_u64().expect("index") as usize)
+            .collect();
+        assert_eq!(ranked, expected_order, "order for {raw:?}");
+
+        let grouped = ranked_groups(&commands, &ranked, &categories);
+        let expected_groups: Vec<(String, Vec<usize>)> = case["groups"]
+            .as_array()
+            .expect("groups")
+            .iter()
+            .map(|group| {
+                let pair = group.as_array().expect("group pair");
+                let name = pair[0].as_str().expect("group name").to_string();
+                let indices = pair[1]
+                    .as_array()
+                    .expect("group indices")
+                    .iter()
+                    .map(|index| index.as_u64().expect("group index") as usize)
+                    .collect();
+                (name, indices)
+            })
+            .collect();
+        assert_eq!(grouped, expected_groups, "groups for {raw:?}");
+    }
+}
+
+#[test]
+fn search_index_matches_the_naive_path() {
+    let root = golden_cases();
+    let cases = root["cases"].as_array().expect("cases array");
+    let commands = sample_commands();
+    let index = SearchIndex::new(&commands);
+    assert_eq!(index.len(), commands.len());
+    assert!(!index.is_empty());
+
+    for case in cases {
+        let raw = case["query"].as_str().expect("query");
+        let query = parse_query(raw);
+
+        let naive = search_commands(&commands, &query);
+        assert_eq!(
+            index.search(&commands, &query),
+            naive,
+            "index order for {raw:?}"
+        );
+
+        for (entry, command) in commands.iter().enumerate() {
+            let expected = match_score(command, &query);
+            let got = index.match_score(&commands, entry, &query);
+            assert!(
+                (got - expected).abs() <= 1e-12,
+                "index score for {raw:?} at {entry}: got {got}, expected {expected}"
+            );
+        }
+    }
+}
+
+#[test]
+fn search_and_spans_survive_arbitrary_unicode() {
+    let commands = sample_commands();
+    let index = SearchIndex::new(&commands);
+    const CHARS: &[char] = &[
+        'a', 'Z', '0', ' ', '"', '\'', ':', '/', '\\', '(', ')', '?', '.', '*', '[', ']', '{', '}',
+        '|', '^', '$', '+', '-', 'é', 'ß', 'İ', '🔥', '\u{301}', '\n', '\t', '中', '\u{0}',
+    ];
+    const TEXTS: &[&str] = &[
+        "",
+        "Merge video and audio",
+        "Café 🔥 résumé",
+        "line\none\ttwo",
+        "ababab",
+    ];
+
+    struct Rng(u64);
+
+    impl Rng {
+        fn next(&mut self) -> usize {
+            self.0 = self
+                .0
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
+            (self.0 >> 33) as usize
+        }
+
+        fn text(&mut self, max_len: usize) -> String {
+            let len = self.next() % (max_len + 1);
+            (0..len).map(|_| CHARS[self.next() % CHARS.len()]).collect()
+        }
+    }
+
+    let mut rng = Rng(0x9e37_79b9_7f4a_7c15);
+    for _ in 0..400 {
+        let raw = rng.text(24);
+        let query = parse_query(&raw);
+
+        let naive = search_commands(&commands, &query);
+        assert_eq!(
+            index.search(&commands, &query),
+            naive,
+            "index order for {raw:?}"
+        );
+
+        let random_text = rng.text(40);
+        for text in TEXTS
+            .iter()
+            .copied()
+            .chain(std::iter::once(random_text.as_str()))
+        {
+            let mut previous_end = 0;
+            for (start, end) in spans(text, &query) {
+                assert!(start < end, "empty span for {raw:?} in {text:?}");
+                assert!(
+                    text.is_char_boundary(start) && text.is_char_boundary(end),
+                    "byte boundary for {raw:?} in {text:?}"
+                );
+                assert!(
+                    start >= previous_end,
+                    "overlapping spans for {raw:?} in {text:?}"
+                );
+                previous_end = end;
+            }
+        }
+    }
+}
+
+#[test]
+fn ranked_groups_order_by_best_rank() {
+    let commands = vec![
+        command("one", "Beta"),
+        command("two", "Alpha"),
+        command("three", "Beta"),
+        command("four", "Gamma"),
+    ];
+    let groups = ranked_groups(
+        &commands,
+        &[1, 0, 2],
+        &["Alpha".to_string(), "Beta".to_string(), "Gamma".to_string()],
+    );
+    assert_eq!(
+        groups,
+        vec![
+            ("Alpha".to_string(), vec![1]),
+            ("Beta".to_string(), vec![0, 2]),
+        ]
+    );
+}
+
+#[test]
+fn ranked_groups_append_unknown_categories() {
+    let commands = vec![command("one", "Zeta"), command("two", "Alpha")];
+    let groups = ranked_groups(&commands, &[0, 1], &["Alpha".to_string()]);
+    assert_eq!(
+        groups,
+        vec![
+            ("Zeta".to_string(), vec![0]),
+            ("Alpha".to_string(), vec![1]),
+        ]
+    );
+}
+
+#[test]
+fn ranked_groups_reuse_the_registry_spelling() {
+    let commands = vec![command("one", "alpha")];
+    let groups = ranked_groups(&commands, &[0], &["Alpha".to_string()]);
+    assert_eq!(groups, vec![("Alpha".to_string(), vec![0])]);
+}
+
+#[test]
+fn ranked_groups_ignore_out_of_range_indices() {
+    let commands = vec![command("one", "Alpha")];
+    let groups = ranked_groups(&commands, &[7, 0], &["Alpha".to_string()]);
+    assert_eq!(groups, vec![("Alpha".to_string(), vec![0])]);
 }
 
 #[test]
