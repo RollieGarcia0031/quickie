@@ -422,7 +422,7 @@ impl App {
         }
 
         let mut move_notice = None;
-        if choice == settings_view::PathChoice::Move && old_path != path {
+        if choice == settings_view::PathChoice::Move && old_path != path && old_path.is_file() {
             if let Err(error) = std::fs::remove_file(&old_path) {
                 move_notice = Some(format!(
                     "Location changed, but the old file could not be removed: {error}"
@@ -698,6 +698,31 @@ mod tests {
         assert!(old_path.is_file());
         assert_eq!(CommandStore::new(&new_path).load().unwrap(), database);
         assert_eq!(app.data_path, new_path);
+    }
+
+    #[test]
+    fn moving_after_the_source_disappears_keeps_the_in_memory_database() {
+        let dir = ScratchDir::new();
+        let (mut app, old_path, _) = app_with_database(&dir, "Memory survives");
+        std::fs::remove_file(&old_path).unwrap();
+        let new_path = dir.path("recovered/commands.json");
+        let database = app.db.clone();
+
+        app.change_settings_path(
+            new_path.clone(),
+            settings_view::PathChoice::Move,
+            false,
+            &database,
+        );
+
+        assert_eq!(CommandStore::new(&new_path).load().unwrap(), database);
+        let Mode::Main(state) = app.mode else {
+            panic!("successful path change should return to the main view");
+        };
+        assert_eq!(
+            state.status_override.as_deref(),
+            Some("Database location updated")
+        );
     }
 
     #[test]

@@ -170,14 +170,8 @@ fn select_path(
 
     if path.exists() {
         state.dialog = Some((path, DialogKind::ExistingFile, reset_default));
-    } else if state.path.is_file() {
-        state.dialog = Some((path, DialogKind::MoveOrCopy, reset_default));
     } else {
-        actions.push(SettingsAction::ChangePath {
-            path,
-            choice: PathChoice::StartEmpty,
-            reset_default,
-        });
+        state.dialog = Some((path, DialogKind::MoveOrCopy, reset_default));
     }
 }
 
@@ -325,7 +319,7 @@ mod tests {
     }
 
     #[test]
-    fn missing_source_and_target_switches_to_empty_without_a_dialog() {
+    fn missing_source_and_target_still_requires_an_explicit_choice() {
         let dir = ScratchDir::new();
         let mut state = SettingsViewState::new(
             dir.path("current.json"),
@@ -339,14 +333,10 @@ mod tests {
 
         select_path(&mut state, target.clone(), false, &mut actions);
 
-        assert!(state.dialog.is_none());
         assert!(matches!(
-            actions.as_slice(),
-            [SettingsAction::ChangePath {
-                path,
-                choice: PathChoice::StartEmpty,
-                reset_default: false,
-            }] if path == &target
+            state.dialog,
+            Some((path, DialogKind::MoveOrCopy, false)) if path == target
         ));
+        assert!(actions.is_empty());
     }
 }
