@@ -201,91 +201,97 @@ fn show_categories(ui: &mut egui::Ui, state: &mut ConfigState) {
     let mut delete_category_name = None;
     let selected_idx = state.selected_index();
 
-    egui::ScrollArea::vertical()
-        .id_salt("config_categories")
-        .auto_shrink([false, false])
-        .show(ui, |ui| {
-            for idx in 0..state.db.categories.len() {
-                let name = state.db.categories[idx].clone();
-                let count = count_commands(&state.db.commands, &name);
-                let is_selected = selected_idx == Some(idx);
-                let is_uncat = name.eq_ignore_ascii_case(DEFAULT_CATEGORY);
-
-                let frame = egui::Frame::new()
-                    .fill(if is_selected {
-                        ui.visuals().selection.bg_fill
-                    } else {
-                        egui::Color32::TRANSPARENT
-                    })
-                    .inner_margin(egui::Margin::symmetric(8, 6));
-                let resp = frame
-                    .show(ui, |ui| {
-                        ui.set_width(ui.available_width());
-                        ui.horizontal(|ui| {
-                            let label = format!("📁 {name}");
-                            let row_resp = ui.add(
-                                egui::Label::new(egui::RichText::new(label).strong())
-                                    .sense(egui::Sense::click()),
-                            );
-                            ui.label(format!(
-                                "{count} command{}",
-                                if count == 1 { "" } else { "s" }
-                            ));
-                            ui.with_layout(
-                                egui::Layout::right_to_left(egui::Align::Center),
-                                |ui| {
-                                    if ui
-                                        .add_enabled(!is_uncat, egui::Button::new("Delete"))
-                                        .clicked()
-                                    {
-                                        delete_category_name = Some(name.clone());
-                                    }
-                                    ui.label("›");
-                                },
-                            );
-                            row_resp
-                        })
-                        .inner
-                    })
-                    .inner;
-
-                if resp.clicked() {
-                    state.selected_category = Some(name.clone());
+    egui::Panel::bottom("config_cat_controls").show(ui, |ui| {
+        ui.add_space(8.0);
+        ui.horizontal(|ui| {
+            let has_sel = state.selected_index().is_some();
+            let at_top = state.selected_index() == Some(0);
+            let at_bottom = state
+                .selected_index()
+                .is_some_and(|i| i + 1 == state.db.categories.len());
+            if ui
+                .add_enabled(has_sel && !at_top, egui::Button::new("Up"))
+                .clicked()
+            {
+                if let Some(name) = state.selected_category.clone() {
+                    move_up = Some(name);
                 }
-                if resp.double_clicked() {
-                    state.selected_category = Some(name.clone());
-                    open_category = Some(name.clone());
-                }
-                if is_selected && state.scroll_selected_into_view {
-                    resp.scroll_to_me(Some(egui::Align::Center));
+            }
+            if ui
+                .add_enabled(has_sel && !at_bottom, egui::Button::new("Down"))
+                .clicked()
+            {
+                if let Some(name) = state.selected_category.clone() {
+                    move_down = Some(name);
                 }
             }
         });
-
-    ui.add_space(8.0);
-    ui.horizontal(|ui| {
-        let has_sel = state.selected_index().is_some();
-        let at_top = state.selected_index() == Some(0);
-        let at_bottom = state
-            .selected_index()
-            .is_some_and(|i| i + 1 == state.db.categories.len());
-        if ui
-            .add_enabled(has_sel && !at_top, egui::Button::new("Up"))
-            .clicked()
-        {
-            if let Some(name) = state.selected_category.clone() {
-                move_up = Some(name);
-            }
-        }
-        if ui
-            .add_enabled(has_sel && !at_bottom, egui::Button::new("Down"))
-            .clicked()
-        {
-            if let Some(name) = state.selected_category.clone() {
-                move_down = Some(name);
-            }
-        }
     });
+
+    egui::CentralPanel::default()
+        .frame(egui::Frame::NONE)
+        .show(ui, |ui| {
+            egui::ScrollArea::vertical()
+                .id_salt("config_categories")
+                .auto_shrink([false, false])
+                .show(ui, |ui| {
+                    for idx in 0..state.db.categories.len() {
+                        let name = state.db.categories[idx].clone();
+                        let count = count_commands(&state.db.commands, &name);
+                        let is_selected = selected_idx == Some(idx);
+                        let is_uncat = name.eq_ignore_ascii_case(DEFAULT_CATEGORY);
+
+                        let frame = egui::Frame::new()
+                            .fill(if is_selected {
+                                ui.visuals().selection.bg_fill
+                            } else {
+                                egui::Color32::TRANSPARENT
+                            })
+                            .inner_margin(egui::Margin::symmetric(8, 6));
+                        let resp = frame
+                            .show(ui, |ui| {
+                                ui.set_width(ui.available_width());
+                                ui.horizontal(|ui| {
+                                    let label = format!("📁 {name}");
+                                    let row_resp = ui.add(
+                                        egui::Label::new(egui::RichText::new(label).strong())
+                                            .sense(egui::Sense::click()),
+                                    );
+                                    ui.label(format!(
+                                        "{count} command{}",
+                                        if count == 1 { "" } else { "s" }
+                                    ));
+                                    ui.with_layout(
+                                        egui::Layout::right_to_left(egui::Align::Center),
+                                        |ui| {
+                                            if ui
+                                                .add_enabled(!is_uncat, egui::Button::new("Delete"))
+                                                .clicked()
+                                            {
+                                                delete_category_name = Some(name.clone());
+                                            }
+                                            ui.label("›");
+                                        },
+                                    );
+                                    row_resp
+                                })
+                                .inner
+                            })
+                            .inner;
+
+                        if resp.clicked() {
+                            state.selected_category = Some(name.clone());
+                        }
+                        if resp.double_clicked() {
+                            state.selected_category = Some(name.clone());
+                            open_category = Some(name.clone());
+                        }
+                        if is_selected && state.scroll_selected_into_view {
+                            resp.scroll_to_me(Some(egui::Align::Center));
+                        }
+                    }
+                });
+        });
 
     let moved = move_up.is_some() || move_down.is_some();
     if let Some(name) = move_up {
