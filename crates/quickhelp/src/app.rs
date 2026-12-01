@@ -1,0 +1,273 @@
+//! Application state and action dispatch.
+
+use std::path::{Path, PathBuf};
+use std::time::Instant;
+
+use eframe::egui;
+use quickhelp_core::{CommandDatabase, CommandStore, Settings, SettingsLoad, Source};
+
+use crate::ui::{error_view, main_view};
+
+/// Actions emitted by UI code and applied after drawing.
+#[derive(Debug)]
+pub enum Action {
+    RetryLoad,
+    ChooseAnotherFile,
+    OpenDataFolder,
+    Quit,
+    AdoptionUseExisting(PathBuf),
+    AdoptionStartFresh,
+}
+
+/// Startup/load mode.
+enum Mode {
+    Adoption {
+        legacy_path: PathBuf,
+        default_path: PathBuf,
+    },
+    Main(main_view::MainViewState),
+    Error {
+        message: String,
+    },
+}
+
+/// Shared application state.
+pub struct App {
+    started: Instant,
+    settings_path: PathBuf,
+    settings: Settings,
+    settings_notice: Option<String>,
+    data_path: PathBuf,
+    data_source: Source,
+    env_data_override: bool,
+    store: CommandStore,
+    db: CommandDatabase,
+    mode: Mode,
+    exit_after_first_frame: bool,
+    first_paint_confirmed: bool,
+    window_level_applied: bool,
+    pending_actions: Vec<Action>,
+}
+
+impl App {
+    pub fn new(
+        started: Instant,
+        settings_path: PathBuf,
+        settings_load: SettingsLoad,
+        data_path: PathBuf,
+        data_source: Source,
+        env_data_override: bool,
+        adoption_legacy: Option<PathBuf>,
+    ) -> Self {
+        let store = CommandStore::new(&data_path);
+        let mut app = Self {
+            started,
+            settings_path,
+            settings: settings_load.settings,
+            settings_notice: settings_load.notice,
+            data_path: data_path.clone(),
+            data_source,
+            env_data_override,
+            store,
+            db: CommandDatabase::empty(),
+            mode: Mode::Main(main_view::MainViewState::default()),
+            exit_after_first_frame: std::env::var("QUICK_HELP_EXIT_AFTER_FIRST_FRAME")
+                .map(|v| v == "1")
+                .unwrap_or(false),
+            first_paint_confirmed: false,
+            window_level_applied: false,
+            pending_actions: Vec::new(),
+        };
+
+        if let Some(legacy_path) = adoption_legacy {
+            app.mode = Mode::Adoption {
+                legacy_path,
+                default_path: data_path,
+            };
+        } else {
+            app.load_database();
+        }
+
+        app
+    }
+
+    fn load_database(&mut self) {
+        self.store = CommandStore::new(&self.data_path);
+        match self.store.load_or_create() {
+            Ok(db) => {
+                self.db = db;
+                self.mode = Mode::Main(main_view::MainViewState::default());
+            }
+            Err(err) => {
+                self.mode = Mode::Error {
+                    message: err.to_string(),
+                };
+            }
+        }
+    }
+
+    fn apply_action(&mut self, action: Action, ctx: &egui::Context) {
+        match action {
+            Action::Quit => {
+                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            }
+            Action::RetryLoad => {
+                self.load_database();
+            }
+            Action::OpenDataFolder => {
+                if let Some(parent) = self.data_path.parent() {
+                    let _ = open::that(parent);
+                }
+            }
+            Action::ChooseAnotherFile => {
+                if self.env_data_override {
+                    return;
+                }
+                if let Some(path) = rfd::FileDialog::new()
+                    .add_filter("JSON", &["json"])
+                    .set_title("Choose commands file")
+                    .pick_file()
+                {
+                    self.settings.commands_path = Some(path.to_string_lossy().into_owned());
+                    if let Err(err) = self.settings.save(&self.settings_path) {
+                        self.mode = Mode::Error {
+                            message: err.to_string(),
+                        };
+                        return;
+                    }
+                    self.data_path = path;
+                    self.data_source = Source::Settings;
+                    self.load_database();
+                }
+            }
+            Action::AdoptionUseExisting(path) => {
+                self.settings.commands_path = Some(path.to_string_lossy().into_owned());
+                if let Err(err) = self.settings.save(&self.settings_path) {
+                    self.mode = Mode::Error {
+                        message: err.to_string(),
+                    };
+                    return;
+                }
+                self.data_path = path;
+                self.data_source = Source::Settings;
+                self.load_database();
+            }
+            Action::AdoptionStartFresh => {
+                self.data_path = self.default_data_path();
+                self.data_source = Source::Default;
+                // Persist settings so the one-time adoption dialog does not recur.
+                if let Err(err) = self.settings.save(&self.settings_path) {
+                    self.mode = Mode::Error {
+                        message: err.to_string(),
+                    };
+                    return;
+                }
+                self.store = CommandStore::new(&self.data_path);
+                match self.store.save(&CommandDatabase::empty()) {
+                    Ok(()) => self.load_database(),
+                    Err(err) => {
+                        self.mode = Mode::Error {
+                            message: err.to_string(),
+                        };
+                    }
+                }
+            }
+        }
+    }
+
+    fn default_data_path(&self) -> PathBuf {
+        // When adoption chooses "start fresh", we use the resolved default path
+        // that was passed in; data_path during adoption is that default.
+        match &self.mode {
+            Mode::Adoption { default_path, .. } => default_path.clone(),
+            _ => self.data_path.clone(),
+        }
+    }
+
+    fn show_adoption(&mut self, ui: &mut egui::Ui, legacy_path: &Path) {
+        let mut use_existing = false;
+        let mut start_fresh = false;
+        egui::CentralPanel::default().show(ui, |ui| {
+            ui.vertical_centered(|ui| {
+                ui.add_space(80.0);
+                ui.heading("Existing commands file found");
+                ui.add_space(12.0);
+                ui.label(format!(
+                    "A commands.json file was found at:\n{}",
+                    legacy_path.display()
+                ));
+                ui.add_space(20.0);
+                ui.horizontal(|ui| {
+                    if ui.button("Use the existing file").clicked() {
+                        use_existing = true;
+                    }
+                    if ui.button("Start fresh").clicked() {
+                        start_fresh = true;
+                    }
+                });
+            });
+        });
+        if use_existing {
+            self.pending_actions
+                .push(Action::AdoptionUseExisting(legacy_path.to_path_buf()));
+        }
+        if start_fresh {
+            self.pending_actions.push(Action::AdoptionStartFresh);
+        }
+    }
+
+    fn handle_first_frame(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
+        if !self.window_level_applied {
+            self.window_level_applied = true;
+            ctx.send_viewport_cmd(egui::ViewportCommand::WindowLevel(
+                egui::viewport::WindowLevel::AlwaysOnTop,
+            ));
+        }
+
+        if self.exit_after_first_frame {
+            if frame.info().cpu_usage.is_none() {
+                ctx.request_repaint();
+            } else if !self.first_paint_confirmed {
+                self.first_paint_confirmed = true;
+                eprintln!(
+                    "first_frame_ms={}",
+                    self.started.elapsed().as_secs_f64() * 1000.0
+                );
+                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            }
+        }
+    }
+}
+
+impl eframe::App for App {
+    fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
+        let ctx = ui.ctx().clone();
+        crate::ui::theme::apply(&ctx);
+        self.handle_first_frame(&ctx, frame);
+
+        let mut actions = Vec::new();
+        match &mut self.mode {
+            Mode::Adoption { legacy_path, .. } => {
+                let path = legacy_path.clone();
+                self.show_adoption(ui, &path);
+            }
+            Mode::Error { message } => {
+                let msg = message.clone();
+                actions.extend(error_view::show(ui, &msg));
+            }
+            Mode::Main(state) => {
+                actions.extend(main_view::show(
+                    ui,
+                    &self.db,
+                    state,
+                    self.settings_notice.as_deref(),
+                ));
+            }
+        }
+
+        actions.append(&mut self.pending_actions);
+        for action in actions {
+            self.apply_action(action, &ctx);
+        }
+    }
+}
