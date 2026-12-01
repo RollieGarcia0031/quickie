@@ -1,0 +1,352 @@
+//! Configure controls for choosing and reloading the commands database.
+
+use std::path::PathBuf;
+
+use eframe::egui;
+use quickhelp_core::Source;
+
+/// The user's choice for a commands-file path transition.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PathChoice {
+    Move,
+    Copy,
+    StartEmpty,
+    UseExisting,
+    Overwrite,
+}
+
+/// A settings operation requested by the view.
+#[derive(Debug)]
+pub enum SettingsAction {
+    Reload,
+    Reveal,
+    ChangePath {
+        path: PathBuf,
+        choice: PathChoice,
+        reset_default: bool,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum DialogKind {
+    MoveOrCopy,
+    ExistingFile,
+}
+
+/// Current path information and pending confirmation state for Configure.
+#[derive(Debug, Clone)]
+pub struct SettingsViewState {
+    path: PathBuf,
+    default_path: PathBuf,
+    source: Source,
+    env_override: bool,
+    dialog: Option<(PathBuf, DialogKind, bool)>,
+    error: Option<String>,
+}
+
+impl SettingsViewState {
+    /// Creates a settings page state from the paths resolved at startup.
+    pub fn new(
+        path: PathBuf,
+        default_path: PathBuf,
+        source: Source,
+        env_override: bool,
+        notice: Option<String>,
+    ) -> Self {
+        Self {
+            path,
+            default_path,
+            source,
+            env_override,
+            dialog: None,
+            error: notice,
+        }
+    }
+
+    /// Shows an operation error without leaving the Settings page.
+    pub fn set_error(&mut self, error: String) {
+        self.error = Some(error);
+    }
+
+    /// Clears the current operation error.
+    pub fn clear_error(&mut self) {
+        self.error = None;
+    }
+}
+
+/// Draws the Settings page and returns requested application operations.
+pub fn show(ui: &mut egui::Ui, state: &mut SettingsViewState) -> Vec<SettingsAction> {
+    let mut actions = Vec::new();
+    ui.heading("Database Location");
+    ui.add_space(8.0);
+
+    egui::Grid::new("settings_path_details")
+        .num_columns(2)
+        .spacing([12.0, 8.0])
+        .show(ui, |ui| {
+            ui.strong("Current file");
+            ui.add(egui::Label::new(state.path.display().to_string()).wrap());
+            ui.end_row();
+
+            ui.strong("Source");
+            ui.label(state.source.label());
+            ui.end_row();
+
+            ui.strong("File status");
+            ui.label(if state.path.is_file() {
+                "File exists"
+            } else {
+                "File does not exist"
+            });
+            ui.end_row();
+        });
+
+    ui.add_space(12.0);
+    if state.env_override {
+        ui.label(
+            egui::RichText::new(
+                "QUICK_HELP_DATA is set. The database location is controlled by the environment and cannot be changed here.",
+            )
+            .weak(),
+        );
+    }
+    if let Some(error) = &state.error {
+        ui.add_space(8.0);
+        ui.colored_label(ui.visuals().warn_fg_color, error);
+    }
+
+    ui.add_space(12.0);
+    ui.add_enabled_ui(!state.env_override, |ui| {
+        ui.horizontal_wrapped(|ui| {
+            if ui.button("Choose location…").clicked() {
+                let mut dialog = rfd::FileDialog::new()
+                    .add_filter("JSON", &["json"])
+                    .set_title("Choose commands.json location")
+                    .set_file_name("commands.json");
+                if let Some(parent) = state.path.parent() {
+                    dialog = dialog.set_directory(parent);
+                }
+                if let Some(path) = dialog.save_file() {
+                    select_path(state, path, false, &mut actions);
+                }
+            }
+            if ui.button("Reveal in file manager").clicked() {
+                actions.push(SettingsAction::Reveal);
+            }
+            if ui.button("Reset to default").clicked() {
+                select_path(state, state.default_path.clone(), true, &mut actions);
+            }
+            if ui.button("Reload from disk").clicked() {
+                state.clear_error();
+                actions.push(SettingsAction::Reload);
+            }
+        });
+    });
+
+    draw_dialog(ui, state, &mut actions);
+    actions
+}
+
+fn select_path(
+    state: &mut SettingsViewState,
+    path: PathBuf,
+    reset_default: bool,
+    actions: &mut Vec<SettingsAction>,
+) {
+    if path == state.path {
+        if reset_default && state.source != Source::Default {
+            actions.push(SettingsAction::ChangePath {
+                path: path.clone(),
+                choice: if path.exists() {
+                    PathChoice::UseExisting
+                } else {
+                    PathChoice::StartEmpty
+                },
+                reset_default: true,
+            });
+        }
+        return;
+    }
+
+    if path.exists() {
+        state.dialog = Some((path, DialogKind::ExistingFile, reset_default));
+    } else if state.path.is_file() {
+        state.dialog = Some((path, DialogKind::MoveOrCopy, reset_default));
+    } else {
+        actions.push(SettingsAction::ChangePath {
+            path,
+            choice: PathChoice::StartEmpty,
+            reset_default,
+        });
+    }
+}
+
+#[allow(deprecated)]
+fn draw_dialog(
+    ui: &mut egui::Ui,
+    state: &mut SettingsViewState,
+    actions: &mut Vec<SettingsAction>,
+) {
+    let Some((path, kind, reset_default)) = state.dialog.clone() else {
+        return;
+    };
+    let mut choice = None;
+    let mut cancel = false;
+    let id = match kind {
+        DialogKind::MoveOrCopy => "settings_move_copy",
+        DialogKind::ExistingFile => "settings_existing_file",
+    };
+    let response = egui::Modal::new(egui::Id::new(id)).show(ui.ctx(), |ui| match kind {
+        DialogKind::MoveOrCopy => {
+            ui.heading("Move your commands file?");
+            ui.label(format!(
+                "Choose how to use the new location:\n{}",
+                path.display()
+            ));
+            ui.horizontal(|ui| {
+                if ui.button("Move").clicked() {
+                    choice = Some(PathChoice::Move);
+                }
+                if ui.button("Copy").clicked() {
+                    choice = Some(PathChoice::Copy);
+                }
+                if ui.button("Use new location (start empty)").clicked() {
+                    choice = Some(PathChoice::StartEmpty);
+                }
+                if ui.button("Cancel").clicked() {
+                    cancel = true;
+                }
+            });
+        }
+        DialogKind::ExistingFile => {
+            ui.heading("That file already exists");
+            ui.label(format!("{}", path.display()));
+            ui.horizontal(|ui| {
+                if ui.button("Use that file").clicked() {
+                    choice = Some(PathChoice::UseExisting);
+                }
+                if ui.button("Overwrite it with the current data").clicked() {
+                    choice = Some(PathChoice::Overwrite);
+                }
+                if ui.button("Cancel").clicked() {
+                    cancel = true;
+                }
+            });
+        }
+    });
+
+    if response.should_close() || cancel {
+        state.dialog = None;
+    } else if let Some(choice) = choice {
+        state.dialog = None;
+        actions.push(SettingsAction::ChangePath {
+            path,
+            choice,
+            reset_default,
+        });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    use super::*;
+
+    struct ScratchDir(PathBuf);
+
+    impl ScratchDir {
+        fn new() -> Self {
+            static NEXT: AtomicU64 = AtomicU64::new(0);
+            let path = std::env::temp_dir().join(format!(
+                "quickhelp-settings-view-{}-{}",
+                std::process::id(),
+                NEXT.fetch_add(1, Ordering::Relaxed)
+            ));
+            std::fs::create_dir_all(&path).expect("scratch directory");
+            Self(path)
+        }
+
+        fn path(&self, name: &str) -> PathBuf {
+            self.0.join(name)
+        }
+    }
+
+    impl Drop for ScratchDir {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
+    #[test]
+    fn existing_source_and_missing_target_requires_move_copy_choice() {
+        let dir = ScratchDir::new();
+        let current = dir.path("current.json");
+        std::fs::write(&current, "{}").unwrap();
+        let mut state = SettingsViewState::new(
+            current,
+            dir.path("default.json"),
+            Source::Settings,
+            false,
+            None,
+        );
+        let mut actions = Vec::new();
+
+        select_path(&mut state, dir.path("new.json"), false, &mut actions);
+
+        assert!(matches!(
+            state.dialog,
+            Some((_, DialogKind::MoveOrCopy, false))
+        ));
+        assert!(actions.is_empty());
+    }
+
+    #[test]
+    fn existing_target_requires_explicit_use_or_overwrite_choice() {
+        let dir = ScratchDir::new();
+        let target = dir.path("target.json");
+        std::fs::write(&target, "{}").unwrap();
+        let mut state = SettingsViewState::new(
+            dir.path("current.json"),
+            dir.path("default.json"),
+            Source::Default,
+            false,
+            None,
+        );
+        let mut actions = Vec::new();
+
+        select_path(&mut state, target, false, &mut actions);
+
+        assert!(matches!(
+            state.dialog,
+            Some((_, DialogKind::ExistingFile, false))
+        ));
+        assert!(actions.is_empty());
+    }
+
+    #[test]
+    fn missing_source_and_target_switches_to_empty_without_a_dialog() {
+        let dir = ScratchDir::new();
+        let mut state = SettingsViewState::new(
+            dir.path("current.json"),
+            dir.path("default.json"),
+            Source::Default,
+            false,
+            None,
+        );
+        let target = dir.path("new.json");
+        let mut actions = Vec::new();
+
+        select_path(&mut state, target.clone(), false, &mut actions);
+
+        assert!(state.dialog.is_none());
+        assert!(matches!(
+            actions.as_slice(),
+            [SettingsAction::ChangePath {
+                path,
+                choice: PathChoice::StartEmpty,
+                reset_default: false,
+            }] if path == &target
+        ));
+    }
+}

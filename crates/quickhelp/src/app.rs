@@ -6,7 +6,7 @@ use std::time::Instant;
 use eframe::egui;
 use quickhelp_core::{CommandDatabase, CommandStore, SearchIndex, Settings, SettingsLoad, Source};
 
-use crate::ui::{config_view, error_view, main_view};
+use crate::ui::{config_view, error_view, main_view, settings_view};
 
 /// Actions emitted by UI code and applied after drawing.
 #[derive(Debug)]
@@ -22,6 +22,21 @@ pub enum Action {
     OpenSelected,
     OpenConfigure,
     SaveConfig,
+    SettingsReload,
+    SettingsReveal,
+    SettingsChangePath {
+        path: PathBuf,
+        choice: settings_view::PathChoice,
+        reset_default: bool,
+        database: CommandDatabase,
+    },
+}
+
+/// Filesystem paths resolved before creating the application window.
+pub struct AppPaths {
+    pub settings: PathBuf,
+    pub default_data: PathBuf,
+    pub data: PathBuf,
 }
 
 /// Startup/load mode.
@@ -31,7 +46,7 @@ enum Mode {
         default_path: PathBuf,
     },
     Main(main_view::MainViewState),
-    Config(config_view::ConfigState),
+    Config(Box<config_view::ConfigState>),
     Error {
         message: String,
     },
@@ -43,6 +58,7 @@ pub struct App {
     settings_path: PathBuf,
     settings: Settings,
     settings_notice: Option<String>,
+    default_data_path: PathBuf,
     data_path: PathBuf,
     data_source: Source,
     env_data_override: bool,
@@ -61,19 +77,24 @@ pub struct App {
 impl App {
     pub fn new(
         started: Instant,
-        settings_path: PathBuf,
+        paths: AppPaths,
         settings_load: SettingsLoad,
-        data_path: PathBuf,
         data_source: Source,
         env_data_override: bool,
         adoption_legacy: Option<PathBuf>,
     ) -> Self {
+        let AppPaths {
+            settings: settings_path,
+            default_data: default_data_path,
+            data: data_path,
+        } = paths;
         let store = CommandStore::new(&data_path);
         let mut app = Self {
             started,
             settings_path,
             settings: settings_load.settings,
             settings_notice: settings_load.notice,
+            default_data_path,
             data_path: data_path.clone(),
             data_source,
             env_data_override,
@@ -203,11 +224,33 @@ impl App {
                 }
             }
             Action::OpenConfigure => {
-                self.mode = Mode::Config(config_view::ConfigState::new(self.db.clone()));
+                let settings = settings_view::SettingsViewState::new(
+                    self.data_path.clone(),
+                    self.default_data_path.clone(),
+                    self.data_source,
+                    self.env_data_override,
+                    self.settings_notice.clone(),
+                );
+                self.mode = Mode::Config(Box::new(config_view::ConfigState::with_settings(
+                    self.db.clone(),
+                    settings,
+                )));
             }
             Action::SaveConfig => {
                 self.save_config();
             }
+            Action::SettingsReload => self.reload_settings_data(),
+            Action::SettingsReveal => {
+                if let Some(parent) = self.data_path.parent() {
+                    let _ = open::that_detached(parent);
+                }
+            }
+            Action::SettingsChangePath {
+                path,
+                choice,
+                reset_default,
+                database,
+            } => self.change_settings_path(path, choice, reset_default, &database),
             Action::AdoptionStartFresh => {
                 self.data_path = self.default_data_path();
                 self.data_source = Source::Default;
@@ -320,6 +363,94 @@ impl App {
             Err(err) => {
                 state.set_save_error(err.to_string());
             }
+        }
+    }
+
+    fn reload_settings_data(&mut self) {
+        match self.store.load_or_create() {
+            Ok(database) => {
+                self.search_index = SearchIndex::new(&database.commands);
+                self.db = database.clone();
+                if let Mode::Config(state) = &mut self.mode {
+                    state.replace_database(database);
+                }
+            }
+            Err(error) => self.set_settings_error(error.to_string()),
+        }
+    }
+
+    fn change_settings_path(
+        &mut self,
+        path: PathBuf,
+        choice: settings_view::PathChoice,
+        reset_default: bool,
+        database: &CommandDatabase,
+    ) {
+        if self.env_data_override {
+            return;
+        }
+
+        let old_path = self.data_path.clone();
+        let next_store = CommandStore::new(&path);
+        let next_database = match choice {
+            settings_view::PathChoice::UseExisting => next_store.load(),
+            settings_view::PathChoice::StartEmpty => next_store.load_or_create(),
+            settings_view::PathChoice::Move
+            | settings_view::PathChoice::Copy
+            | settings_view::PathChoice::Overwrite => {
+                next_store.save(database).and_then(|()| next_store.load())
+            }
+        };
+        let next_database = match next_database {
+            Ok(database) => database,
+            Err(error) => {
+                self.set_settings_error(error.to_string());
+                return;
+            }
+        };
+
+        let use_default = reset_default && path == self.default_data_path;
+        let mut next_settings = self.settings.clone();
+        next_settings.commands_path = if use_default {
+            None
+        } else {
+            Some(path.to_string_lossy().into_owned())
+        };
+        if let Err(error) = next_settings.save(&self.settings_path) {
+            self.set_settings_error(error.to_string());
+            return;
+        }
+
+        let mut move_notice = None;
+        if choice == settings_view::PathChoice::Move && old_path != path {
+            if let Err(error) = std::fs::remove_file(&old_path) {
+                move_notice = Some(format!(
+                    "Location changed, but the old file could not be removed: {error}"
+                ));
+            }
+        }
+
+        self.settings = next_settings;
+        self.settings_notice = None;
+        self.data_path = path;
+        self.data_source = if use_default {
+            Source::Default
+        } else {
+            Source::Settings
+        };
+        self.store = next_store;
+        self.db = next_database;
+        self.search_index = SearchIndex::new(&self.db.commands);
+        let mut main = main_view::MainViewState::default();
+        main.rebuild(&self.db, &self.search_index);
+        main.status_override =
+            move_notice.or_else(|| Some("Database location updated".to_string()));
+        self.mode = Mode::Main(main);
+    }
+
+    fn set_settings_error(&mut self, message: String) {
+        if let Mode::Config(state) = &mut self.mode {
+            state.set_settings_error(message);
         }
     }
 
@@ -453,5 +584,229 @@ impl eframe::App for App {
         for action in actions {
             self.apply_action(action, &ctx);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    use quickhelp_core::Command;
+
+    use super::*;
+
+    struct ScratchDir(PathBuf);
+
+    impl ScratchDir {
+        fn new() -> Self {
+            static NEXT: AtomicU64 = AtomicU64::new(0);
+            let path = std::env::temp_dir().join(format!(
+                "quickhelp-settings-{}-{}",
+                std::process::id(),
+                NEXT.fetch_add(1, Ordering::Relaxed)
+            ));
+            std::fs::create_dir_all(&path).expect("scratch directory");
+            Self(path)
+        }
+
+        fn path(&self, name: &str) -> PathBuf {
+            self.0.join(name)
+        }
+    }
+
+    impl Drop for ScratchDir {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
+    fn database(title: &str) -> CommandDatabase {
+        CommandDatabase {
+            categories: vec!["Web".to_string(), "Uncategorized".to_string()],
+            commands: vec![Command {
+                category: "Web".to_string(),
+                title: title.to_string(),
+                command: "https://example.com".to_string(),
+                kind: quickhelp_core::Kind::Url,
+                ..Command::default()
+            }],
+        }
+    }
+
+    fn app_with_database(dir: &ScratchDir, title: &str) -> (App, PathBuf, PathBuf) {
+        let old_path = dir.path("old/commands.json");
+        let old_store = CommandStore::new(&old_path);
+        old_store.save(&database(title)).expect("initial database");
+        let default_path = dir.path("default/commands.json");
+        let settings_path = dir.path("config/settings.json");
+        let app = App::new(
+            Instant::now(),
+            AppPaths {
+                settings: settings_path,
+                default_data: default_path.clone(),
+                data: old_path.clone(),
+            },
+            SettingsLoad {
+                settings: Settings::default(),
+                notice: None,
+            },
+            Source::Settings,
+            false,
+            None,
+        );
+        (app, old_path, default_path)
+    }
+
+    #[test]
+    fn moving_database_saves_new_file_persists_path_then_removes_old_file() {
+        let dir = ScratchDir::new();
+        let (mut app, old_path, _) = app_with_database(&dir, "Move me");
+        let new_path = dir.path("new/commands.json");
+        let database = app.db.clone();
+
+        app.change_settings_path(
+            new_path.clone(),
+            settings_view::PathChoice::Move,
+            false,
+            &database,
+        );
+
+        assert!(!old_path.exists());
+        assert_eq!(CommandStore::new(&new_path).load().unwrap(), database);
+        assert_eq!(app.data_path, new_path);
+        assert_eq!(
+            app.settings.commands_path.as_deref(),
+            Some(app.data_path.to_str().unwrap())
+        );
+        assert_eq!(app.data_source, Source::Settings);
+    }
+
+    #[test]
+    fn copy_keeps_old_file_and_switches_to_a_copy() {
+        let dir = ScratchDir::new();
+        let (mut app, old_path, _) = app_with_database(&dir, "Copy me");
+        let new_path = dir.path("copy/commands.json");
+        let database = app.db.clone();
+
+        app.change_settings_path(
+            new_path.clone(),
+            settings_view::PathChoice::Copy,
+            false,
+            &database,
+        );
+
+        assert!(old_path.is_file());
+        assert_eq!(CommandStore::new(&new_path).load().unwrap(), database);
+        assert_eq!(app.data_path, new_path);
+    }
+
+    #[test]
+    fn existing_file_is_loaded_without_overwrite_when_chosen() {
+        let dir = ScratchDir::new();
+        let (mut app, old_path, _) = app_with_database(&dir, "Current");
+        let existing_path = dir.path("existing/commands.json");
+        CommandStore::new(&existing_path)
+            .save(&database("Use this file"))
+            .unwrap();
+        let existing_before = std::fs::read(&existing_path).unwrap();
+        let current = app.db.clone();
+
+        app.change_settings_path(
+            existing_path.clone(),
+            settings_view::PathChoice::UseExisting,
+            false,
+            &current,
+        );
+
+        assert_eq!(app.data_path, existing_path);
+        assert_eq!(app.db.commands[0].title, "Use this file");
+        assert_eq!(std::fs::read(existing_path).unwrap(), existing_before);
+        assert!(old_path.is_file());
+    }
+
+    #[test]
+    fn explicit_overwrite_replaces_existing_database_with_configured_data() {
+        let dir = ScratchDir::new();
+        let (mut app, _, _) = app_with_database(&dir, "Current data");
+        let existing_path = dir.path("existing/commands.json");
+        CommandStore::new(&existing_path)
+            .save(&database("Previous target"))
+            .unwrap();
+        let current = app.db.clone();
+
+        app.change_settings_path(
+            existing_path.clone(),
+            settings_view::PathChoice::Overwrite,
+            false,
+            &current,
+        );
+
+        assert_eq!(app.data_path, existing_path);
+        assert_eq!(app.db.commands[0].title, "Current data");
+    }
+
+    #[test]
+    fn resetting_to_default_clears_the_saved_override() {
+        let dir = ScratchDir::new();
+        let (mut app, _, default_path) = app_with_database(&dir, "Current");
+        let database = app.db.clone();
+
+        app.change_settings_path(
+            default_path.clone(),
+            settings_view::PathChoice::StartEmpty,
+            true,
+            &database,
+        );
+
+        assert_eq!(app.data_path, default_path);
+        assert_eq!(app.data_source, Source::Default);
+        assert_eq!(app.settings.commands_path, None);
+        assert!(CommandStore::new(&default_path)
+            .load()
+            .unwrap()
+            .commands
+            .is_empty());
+    }
+
+    #[test]
+    fn failed_existing_file_load_does_not_switch_locations() {
+        let dir = ScratchDir::new();
+        let (mut app, old_path, _) = app_with_database(&dir, "Keep current");
+        let bad_path = dir.path("bad/commands.json");
+        std::fs::create_dir_all(bad_path.parent().unwrap()).unwrap();
+        std::fs::write(&bad_path, "not json").unwrap();
+        let current = app.db.clone();
+
+        app.change_settings_path(
+            bad_path,
+            settings_view::PathChoice::UseExisting,
+            false,
+            &current,
+        );
+
+        assert_eq!(app.data_path, old_path);
+        assert_eq!(app.db.commands[0].title, "Keep current");
+    }
+
+    #[test]
+    fn settings_save_error_keeps_the_old_path_and_file() {
+        let dir = ScratchDir::new();
+        let (mut app, old_path, _) = app_with_database(&dir, "Keep current");
+        let blocking_file = dir.path("not-a-directory");
+        std::fs::write(&blocking_file, "block").unwrap();
+        app.settings_path = blocking_file.join("settings.json");
+        let new_path = dir.path("new/commands.json");
+        let current = app.db.clone();
+
+        app.change_settings_path(
+            new_path.clone(),
+            settings_view::PathChoice::Copy,
+            false,
+            &current,
+        );
+
+        assert_eq!(app.data_path, old_path);
+        assert!(old_path.is_file());
+        assert!(CommandStore::new(&new_path).load().is_ok());
     }
 }

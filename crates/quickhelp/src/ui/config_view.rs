@@ -7,10 +7,12 @@ use quickhelp_core::categories::{
     next_selection_after_delete, swap_within_category, validate_new_name,
 };
 use quickhelp_core::model::{DEFAULT_CATEGORY, DEFAULT_TITLE};
+#[cfg(test)]
+use quickhelp_core::Source;
 use quickhelp_core::{commit_entry, Command, CommandDatabase, EntryDraft, Kind};
 
 use crate::app::Action;
-use crate::ui::widgets;
+use crate::ui::{settings_view, widgets};
 
 /// Which configure page is active.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -64,11 +66,27 @@ pub struct ConfigState {
     pub selected_command: Option<usize>,
     modal: Option<Modal>,
     editor: Option<EditorState>,
+    settings: settings_view::SettingsViewState,
     scroll_selected_into_view: bool,
 }
 
 impl ConfigState {
+    #[cfg(test)]
     pub fn new(db: CommandDatabase) -> Self {
+        Self::with_settings(
+            db,
+            settings_view::SettingsViewState::new(
+                std::path::PathBuf::new(),
+                std::path::PathBuf::new(),
+                Source::Default,
+                false,
+                None,
+            ),
+        )
+    }
+
+    /// Creates Configure state with the resolved database-location details.
+    pub fn with_settings(db: CommandDatabase, settings: settings_view::SettingsViewState) -> Self {
         let selected_category = db.categories.first().cloned();
         Self {
             original: db.clone(),
@@ -78,6 +96,7 @@ impl ConfigState {
             selected_command: None,
             modal: None,
             editor: None,
+            settings,
             scroll_selected_into_view: true,
         }
     }
@@ -282,10 +301,24 @@ pub fn show(ui: &mut egui::Ui, state: &mut ConfigState) -> (Vec<Action>, Option<
         Page::Categories => show_categories(ui, state),
         Page::Commands { category } => show_commands(ui, state, &category),
         Page::Editor { category, index } => show_editor(ui, state, &category, index),
-        Page::Settings => {
-            ui.heading("Settings");
-            ui.label("Settings page will be implemented in T14.");
-        }
+        Page::Settings => actions.extend(
+            settings_view::show(ui, &mut state.settings)
+                .into_iter()
+                .map(|action| match action {
+                    settings_view::SettingsAction::Reload => Action::SettingsReload,
+                    settings_view::SettingsAction::Reveal => Action::SettingsReveal,
+                    settings_view::SettingsAction::ChangePath {
+                        path,
+                        choice,
+                        reset_default,
+                    } => Action::SettingsChangePath {
+                        path,
+                        choice,
+                        reset_default,
+                        database: state.db.clone(),
+                    },
+                }),
+        ),
     });
 
     draw_modal(ui, state, &mut config_action);
@@ -938,6 +971,17 @@ fn draw_modal(
 impl ConfigState {
     pub fn set_save_error(&mut self, message: String) {
         self.modal = Some(Modal::SaveError { message });
+    }
+
+    pub fn set_settings_error(&mut self, message: String) {
+        self.settings.set_error(message);
+    }
+
+    pub fn replace_database(&mut self, database: CommandDatabase) {
+        self.db = database.clone();
+        self.original = database;
+        self.ensure_selection();
+        self.settings.clear_error();
     }
 }
 
