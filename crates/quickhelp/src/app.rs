@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use eframe::egui;
-use quickhelp_core::{CommandDatabase, CommandStore, Settings, SettingsLoad, Source};
+use quickhelp_core::{CommandDatabase, CommandStore, SearchIndex, Settings, SettingsLoad, Source};
 
 use crate::ui::{error_view, main_view};
 
@@ -17,6 +17,10 @@ pub enum Action {
     Quit,
     AdoptionUseExisting(PathBuf),
     AdoptionStartFresh,
+    CopyCommand(usize),
+    CopySelected,
+    OpenSelected,
+    OpenConfigure,
 }
 
 /// Startup/load mode.
@@ -42,6 +46,7 @@ pub struct App {
     env_data_override: bool,
     store: CommandStore,
     db: CommandDatabase,
+    search_index: SearchIndex,
     mode: Mode,
     exit_after_first_frame: bool,
     first_paint_confirmed: bool,
@@ -70,6 +75,7 @@ impl App {
             env_data_override,
             store,
             db: CommandDatabase::empty(),
+            search_index: SearchIndex::new(&[]),
             mode: Mode::Main(main_view::MainViewState::default()),
             exit_after_first_frame: std::env::var("QUICK_HELP_EXIT_AFTER_FIRST_FRAME")
                 .map(|v| v == "1")
@@ -95,8 +101,11 @@ impl App {
         self.store = CommandStore::new(&self.data_path);
         match self.store.load_or_create() {
             Ok(db) => {
+                self.search_index = SearchIndex::new(&db.commands);
                 self.db = db;
-                self.mode = Mode::Main(main_view::MainViewState::default());
+                let mut state = main_view::MainViewState::default();
+                state.rebuild(&self.db, &self.search_index);
+                self.mode = Mode::Main(state);
             }
             Err(err) => {
                 self.mode = Mode::Error {
@@ -170,6 +179,29 @@ impl App {
                 self.data_source = Source::Settings;
                 self.load_database();
             }
+            Action::CopyCommand(index) => {
+                self.copy_command(index, ctx);
+            }
+            Action::CopySelected => {
+                if let Mode::Main(state) = &self.mode {
+                    if let Some(index) = state.selected_entry_index() {
+                        self.copy_command(index, ctx);
+                    }
+                }
+            }
+            Action::OpenSelected => {
+                if let Mode::Main(state) = &self.mode {
+                    if let Some(index) = state.selected_entry_index() {
+                        self.open_command(index);
+                    }
+                }
+            }
+            Action::OpenConfigure => {
+                if let Mode::Main(state) = &mut self.mode {
+                    state.status_override =
+                        Some("Configure is not available yet (T12)".to_string());
+                }
+            }
             Action::AdoptionStartFresh => {
                 self.data_path = self.default_data_path();
                 self.data_source = Source::Default;
@@ -183,8 +215,11 @@ impl App {
                 self.store = CommandStore::new(&self.data_path);
                 match self.store.load_or_create() {
                     Ok(db) => {
+                        self.search_index = SearchIndex::new(&db.commands);
                         self.db = db;
-                        self.mode = Mode::Main(main_view::MainViewState::default());
+                        let mut state = main_view::MainViewState::default();
+                        state.rebuild(&self.db, &self.search_index);
+                        self.mode = Mode::Main(state);
                     }
                     Err(err) => {
                         self.mode = Mode::Error {
@@ -202,6 +237,53 @@ impl App {
         match &self.mode {
             Mode::Adoption { default_path, .. } => default_path.clone(),
             _ => self.data_path.clone(),
+        }
+    }
+
+    fn copy_command(&mut self, index: usize, ctx: &egui::Context) {
+        let Some(cmd) = self.db.commands.get(index) else {
+            return;
+        };
+        if cmd.command.is_empty() {
+            return;
+        }
+        ctx.copy_text(cmd.command.clone());
+        if let Mode::Main(state) = &mut self.mode {
+            state.status_override = Some("Copied to clipboard".to_string());
+        }
+    }
+
+    fn open_command(&mut self, index: usize) {
+        let Some(cmd) = self.db.commands.get(index) else {
+            return;
+        };
+        if cmd.command.trim().is_empty() {
+            if let Mode::Main(state) = &mut self.mode {
+                state.status_override = Some("Unsupported link: empty".to_string());
+            }
+            return;
+        }
+        let target = match crate::links::normalize(&cmd.command) {
+            Ok(target) => target,
+            Err(scheme_or_reason) => {
+                if let Mode::Main(state) = &mut self.mode {
+                    if scheme_or_reason == "empty" {
+                        state.status_override = Some("Unsupported link: empty".to_string());
+                    } else {
+                        state.status_override =
+                            Some(format!("Unsupported link: {scheme_or_reason}"));
+                    }
+                }
+                return;
+            }
+        };
+        match open::that_detached(&target) {
+            Ok(()) => {}
+            Err(err) => {
+                if let Mode::Main(state) = &mut self.mode {
+                    state.status_override = Some(format!("Could not open link: {err}"));
+                }
+            }
         }
     }
 
@@ -280,6 +362,7 @@ impl eframe::App for App {
                 actions.extend(main_view::show(
                     ui,
                     &self.db,
+                    &self.search_index,
                     state,
                     self.settings_notice.as_deref(),
                 ));

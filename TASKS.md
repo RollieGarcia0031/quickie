@@ -86,7 +86,7 @@ Spec references like (SPEC 7.4) point into `SPEC.md`. Feature IDs (M1, S4, C3, .
 - Running two instances: the second exits immediately, code 0, no window.
 - `QUICK_HELP_EXIT_AFTER_FIRST_FRAME=1` prints `first_frame_ms=`.
 
-### [ ] T10. Main view: rows and search (M2, M3, M4, M5, M9, M10, S1-S9)
+### [x] T10. Main view: rows and search (M2, M3, M4, M5, M9, M10, S1-S9)
 **Do** `ui/main_view.rs`, `ui/widgets.rs`: search box (focus on start, `Ctrl/Cmd+F`), the three modes with the row types of SPEC 9.4, highlighting with `LayoutJob`, category navigation, back row, status bar (SPEC 9.6), empty-search row. Search over `SearchIndex`. Keyboard: Up/Down selection skipping headers, Enter behavior, `Esc` behavior, selection scrolls into view.
 **Accept** (manual, with `cp golden/sample_commands.json /tmp/qh-test.json`):
 - Overview lists 5 categories in this order with these counts: `Video` 4 items, `Git` 4, `Web` 4, `System` 7, `Uncategorized` 4 (23 total; the status bar reads `5 categories · 23 entries`).
