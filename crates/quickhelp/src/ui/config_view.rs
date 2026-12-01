@@ -977,11 +977,24 @@ impl ConfigState {
         self.settings.set_error(message);
     }
 
+    pub fn request_settings_existing_choice(
+        &mut self,
+        path: std::path::PathBuf,
+        reset_default: bool,
+    ) {
+        self.settings.request_existing_choice(path, reset_default);
+    }
+
     pub fn replace_database(&mut self, database: CommandDatabase) {
         self.db = database.clone();
         self.original = database;
         self.ensure_selection();
         self.settings.clear_error();
+    }
+
+    #[cfg(test)]
+    pub(crate) fn has_settings_existing_choice(&self) -> bool {
+        self.settings.has_existing_file_choice()
     }
 }
 

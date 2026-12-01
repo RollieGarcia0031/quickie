@@ -161,6 +161,41 @@ fn save_creates_parent_directories() {
 }
 
 #[test]
+fn save_new_creates_a_missing_file_and_parent_directories() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let path = dir.path().join("nested/commands.json");
+
+    CommandStore::new(&path)
+        .save_new(&CommandDatabase::empty())
+        .expect("create new database");
+
+    assert_eq!(
+        fs::read_to_string(path).expect("read created"),
+        empty_text()
+    );
+}
+
+#[test]
+fn save_new_refuses_to_replace_an_existing_file() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let path = dir.path().join("commands.json");
+    fs::write(&path, "keep this data").expect("write original");
+    let before = fs::read(&path).expect("read original");
+
+    let error = CommandStore::new(&path)
+        .save_new(&CommandDatabase::empty())
+        .expect_err("save_new must reject an existing target");
+
+    assert!(matches!(
+        error,
+        StorageError::Write { ref source, .. }
+            if source.kind() == std::io::ErrorKind::AlreadyExists
+    ));
+    assert_eq!(fs::read(&path).expect("read after failed create"), before);
+    assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 1);
+}
+
+#[test]
 fn save_does_not_mutate_the_callers_database() {
     let dir = tempfile::tempdir().expect("temp dir");
     let path = dir.path().join("commands.json");

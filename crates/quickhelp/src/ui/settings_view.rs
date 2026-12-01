@@ -72,6 +72,17 @@ impl SettingsViewState {
     pub fn clear_error(&mut self) {
         self.error = None;
     }
+
+    /// Reopens the explicit existing-file choices after a create-only write race.
+    pub fn request_existing_choice(&mut self, path: PathBuf, reset_default: bool) {
+        self.error = None;
+        self.dialog = Some((path, DialogKind::ExistingFile, reset_default));
+    }
+
+    #[cfg(test)]
+    pub(crate) fn has_existing_file_choice(&self) -> bool {
+        matches!(self.dialog.as_ref(), Some((_, DialogKind::ExistingFile, _)))
+    }
 }
 
 /// Draws the Settings page and returns requested application operations.

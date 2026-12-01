@@ -110,6 +110,18 @@ impl CommandStore {
         })
     }
 
+    /// Atomically creates the database file without replacing an existing path.
+    ///
+    /// Returns a write error if a file appears at the target before the atomic
+    /// creation completes. The caller's database is not modified.
+    pub fn save_new(&self, database: &CommandDatabase) -> Result<(), StorageError> {
+        let text = self.serialize(database)?;
+        write_atomic_new(&self.path, text.as_bytes()).map_err(|source| StorageError::Write {
+            path: self.path.clone(),
+            source,
+        })
+    }
+
     /// Serializes the database exactly as it is written to disk.
     ///
     /// Normalizes a clone, so the caller's database stays unchanged.

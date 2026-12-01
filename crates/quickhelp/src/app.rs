@@ -395,15 +395,26 @@ impl App {
         let next_database = match choice {
             settings_view::PathChoice::UseExisting => next_store.load(),
             settings_view::PathChoice::StartEmpty => next_store.load_or_create(),
-            settings_view::PathChoice::Move
-            | settings_view::PathChoice::Copy
-            | settings_view::PathChoice::Overwrite => {
+            settings_view::PathChoice::Move | settings_view::PathChoice::Copy => next_store
+                .save_new(database)
+                .and_then(|()| next_store.load()),
+            settings_view::PathChoice::Overwrite => {
                 next_store.save(database).and_then(|()| next_store.load())
             }
         };
         let next_database = match next_database {
             Ok(database) => database,
             Err(error) => {
+                if matches!(
+                    &error,
+                    quickhelp_core::StorageError::Write { source, .. }
+                        if source.kind() == std::io::ErrorKind::AlreadyExists
+                ) {
+                    if let Mode::Config(state) = &mut self.mode {
+                        state.request_settings_existing_choice(path, reset_default);
+                    }
+                    return;
+                }
                 self.set_settings_error(error.to_string());
                 return;
             }
@@ -768,6 +779,42 @@ mod tests {
 
         assert_eq!(app.data_path, existing_path);
         assert_eq!(app.db.commands[0].title, "Current data");
+    }
+
+    #[test]
+    fn move_refuses_a_target_that_appears_after_the_user_selected_it() {
+        let dir = ScratchDir::new();
+        let (mut app, old_path, default_path) = app_with_database(&dir, "Current data");
+        let existing_path = dir.path("target/commands.json");
+        CommandStore::new(&existing_path)
+            .save(&database("Keep existing target"))
+            .unwrap();
+        let existing_before = std::fs::read(&existing_path).unwrap();
+        let current = app.db.clone();
+        let settings_view = settings_view::SettingsViewState::new(
+            old_path,
+            default_path,
+            Source::Settings,
+            false,
+            None,
+        );
+        app.mode = Mode::Config(Box::new(config_view::ConfigState::with_settings(
+            current.clone(),
+            settings_view,
+        )));
+
+        app.change_settings_path(
+            existing_path.clone(),
+            settings_view::PathChoice::Move,
+            false,
+            &current,
+        );
+
+        assert_eq!(std::fs::read(&existing_path).unwrap(), existing_before);
+        let Mode::Config(state) = &app.mode else {
+            panic!("a target conflict should keep Configure open");
+        };
+        assert!(state.has_settings_existing_choice());
     }
 
     #[test]
