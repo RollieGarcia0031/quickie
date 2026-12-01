@@ -99,6 +99,76 @@ impl SearchFields<'_> {
     }
 }
 
+/// Raw editor buffers for one entry, before normalization.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EntryDraft {
+    pub title: String,
+    pub description: String,
+    pub command: String,
+    pub notes: String,
+    /// Keywords exactly as typed: one comma-separated line.
+    pub keywords: String,
+    pub kind: Kind,
+}
+
+impl EntryDraft {
+    /// Builds editor buffers from a stored entry.
+    pub fn from_command(command: &Command) -> Self {
+        Self {
+            title: command.title.clone(),
+            description: command.description.clone(),
+            command: command.command.clone(),
+            notes: command.notes.clone(),
+            keywords: command.keywords.join(", "),
+            kind: command.kind,
+        }
+    }
+}
+
+/// Applies editor buffers to `entry` using the normalization rules of SPEC 10.6.
+///
+/// Only the editable fields change; unknown keys in [`Command::extra`] survive.
+pub fn commit_entry(entry: &mut Command, draft: &EntryDraft) {
+    let title = draft.title.trim();
+    entry.title = if title.is_empty() {
+        DEFAULT_TITLE.to_string()
+    } else {
+        title.to_string()
+    };
+
+    entry.description = draft.description.trim().to_string();
+    entry.command = draft.command.trim().to_string();
+    entry.notes = draft.notes.trim().to_string();
+
+    let category = normalize_name(&entry.category);
+    entry.category = if category.is_empty() {
+        DEFAULT_CATEGORY.to_string()
+    } else {
+        category
+    };
+
+    entry.kind = draft.kind;
+    entry.keywords = parse_keywords(&draft.keywords);
+}
+
+/// Splits a comma-separated keyword buffer, dropping empties and case duplicates.
+fn parse_keywords(buffer: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    let mut seen: HashSet<String> = HashSet::new();
+
+    for candidate in buffer.split(',') {
+        let item = candidate.trim();
+        if item.is_empty() {
+            continue;
+        }
+        if seen.insert(item.to_lowercase()) {
+            out.push(item.to_string());
+        }
+    }
+
+    out
+}
+
 impl Command {
     /// Builds an entry from a JSON value, applying the tolerant coercions of the file format.
     ///

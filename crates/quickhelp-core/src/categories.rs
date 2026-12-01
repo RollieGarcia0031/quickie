@@ -165,6 +165,44 @@ pub fn commands_in(commands: &[Command], category: &str) -> Vec<usize> {
         .collect()
 }
 
+/// Swaps two entries of the same category inside the global command vector.
+///
+/// Display order inside a category follows the global order of its entries, so
+/// swapping two of its entries keeps every other category's relative order.
+/// Returns `false` for out-of-range indices, equal indices, or entries that do
+/// not belong to `category`.
+pub fn swap_within_category(
+    commands: &mut [Command],
+    category: &str,
+    first: usize,
+    second: usize,
+) -> bool {
+    if first == second {
+        return false;
+    }
+    let (Some(a), Some(b)) = (commands.get(first), commands.get(second)) else {
+        return false;
+    };
+    if !same_category(&a.category, category) || !same_category(&b.category, category) {
+        return false;
+    }
+
+    commands.swap(first, second);
+    true
+}
+
+/// The visible selection after deleting one row.
+///
+/// Keeps the same visible index, clamps to the previous row when the deleted
+/// row was last, and returns `None` when the category is now empty.
+pub fn next_selection_after_delete(len_after: usize, deleted_index: usize) -> Option<usize> {
+    if len_after == 0 {
+        None
+    } else {
+        Some(deleted_index.min(len_after - 1))
+    }
+}
+
 /// Number of entries in `category`.
 pub fn count_commands(commands: &[Command], category: &str) -> usize {
     let key = category_key(category);

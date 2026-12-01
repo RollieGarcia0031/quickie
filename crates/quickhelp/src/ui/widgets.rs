@@ -81,11 +81,24 @@ fn push_range(
 pub fn snippet(command: &str) -> String {
     let trimmed = command.trim();
     let one_line = trimmed.replace('\n', "  ;  ").replace('\r', "");
-    const MAX: usize = 90;
-    if one_line.chars().count() <= MAX {
-        return one_line;
+    truncate(one_line, 90)
+}
+
+/// Returns the first non-empty line of a command, truncated for list display.
+pub fn first_line(command: &str) -> String {
+    let line = command
+        .lines()
+        .map(str::trim)
+        .find(|line| !line.is_empty())
+        .unwrap_or("");
+    truncate(line.to_string(), 90)
+}
+
+fn truncate(text: String, max_chars: usize) -> String {
+    if text.chars().count() <= max_chars {
+        return text;
     }
-    let mut out: String = one_line.chars().take(MAX).collect();
+    let mut out: String = text.chars().take(max_chars).collect();
     out.push('…');
     out
 }
