@@ -163,8 +163,11 @@ impl App {
                     return;
                 }
                 self.store = CommandStore::new(&self.data_path);
-                match self.store.save(&CommandDatabase::empty()) {
-                    Ok(()) => self.load_database(),
+                match self.store.load_or_create() {
+                    Ok(db) => {
+                        self.db = db;
+                        self.mode = Mode::Main(main_view::MainViewState::default());
+                    }
                     Err(err) => {
                         self.mode = Mode::Error {
                             message: err.to_string(),
