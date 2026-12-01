@@ -6,7 +6,7 @@ use std::time::Instant;
 use eframe::egui;
 use quickhelp_core::{CommandDatabase, CommandStore, SearchIndex, Settings, SettingsLoad, Source};
 
-use crate::ui::{error_view, main_view};
+use crate::ui::{config_view, error_view, main_view};
 
 /// Actions emitted by UI code and applied after drawing.
 #[derive(Debug)]
@@ -21,6 +21,7 @@ pub enum Action {
     CopySelected,
     OpenSelected,
     OpenConfigure,
+    SaveConfig,
 }
 
 /// Startup/load mode.
@@ -30,6 +31,7 @@ enum Mode {
         default_path: PathBuf,
     },
     Main(main_view::MainViewState),
+    Config(config_view::ConfigState),
     Error {
         message: String,
     },
@@ -201,10 +203,10 @@ impl App {
                 }
             }
             Action::OpenConfigure => {
-                if let Mode::Main(state) = &mut self.mode {
-                    state.status_override =
-                        Some("Configure is not available yet (T12)".to_string());
-                }
+                self.mode = Mode::Config(config_view::ConfigState::new(self.db.clone()));
+            }
+            Action::SaveConfig => {
+                self.save_config();
             }
             Action::AdoptionStartFresh => {
                 self.data_path = self.default_data_path();
@@ -295,6 +297,27 @@ impl App {
                 if let Mode::Main(state) = &mut self.mode {
                     state.status_override = Some(format!("Could not open link: {err}"));
                 }
+            }
+        }
+    }
+
+    fn save_config(&mut self) {
+        let Mode::Config(state) = &mut self.mode else {
+            return;
+        };
+        let mut db = state.db.clone();
+        db.normalize();
+        match self.store.save(&db) {
+            Ok(()) => {
+                self.search_index = SearchIndex::new(&db.commands);
+                self.db = db;
+                let mut main = main_view::MainViewState::default();
+                main.rebuild(&self.db, &self.search_index);
+                main.status_override = Some("Saved changes".to_string());
+                self.mode = Mode::Main(main);
+            }
+            Err(err) => {
+                state.set_save_error(err.to_string());
             }
         }
     }
@@ -396,6 +419,19 @@ impl eframe::App for App {
             Mode::Error { message } => {
                 let msg = message.clone();
                 actions.extend(error_view::show(ui, &msg));
+            }
+            Mode::Config(state) => {
+                let (cfg_actions, cfg_result) = config_view::show(ui, state);
+                actions.extend(cfg_actions);
+                if let Some(result) = cfg_result {
+                    match result {
+                        config_view::ConfigAction::Close => {
+                            let mut main = main_view::MainViewState::default();
+                            main.rebuild(&self.db, &self.search_index);
+                            self.mode = Mode::Main(main);
+                        }
+                    }
+                }
             }
             Mode::Main(state) => {
                 let copied_feedback = self
