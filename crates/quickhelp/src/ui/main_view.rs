@@ -248,12 +248,8 @@ pub fn show(
                                 let is_url_empty =
                                     cmd.kind.is_url() && cmd.command.trim().is_empty();
                                 if is_url_empty {
-                                    // T11: open link; placeholder no-op for now
-                                    state.status_override =
-                                        Some("Unsupported link: empty".to_string());
-                                } else {
-                                    // T11 copy; placeholder status
-                                    state.status_override = Some("Copied to clipboard".to_string());
+                                    actions.push(Action::OpenSelected);
+                                } else if !cmd.command.is_empty() {
                                     actions.push(Action::CopyCommand(entry_idx));
                                 }
                             }
@@ -435,7 +431,7 @@ fn draw_results(
                     }
                     Some(Row::Back) => {
                         state.active_category = None;
-                        state.rebuild(db, &SearchIndex::new(&db.commands));
+                        state.rebuild(db, index);
                     }
                     Some(Row::Entry { .. }) => {
                         // single click selects only; Enter/copy handled by keyboard/action
@@ -461,14 +457,18 @@ fn selectable_row(
     if let Some(color) = color {
         text = text.color(color);
     }
-    egui::Frame::new()
+    let resp = egui::Frame::new()
         .fill(fill)
         .inner_margin(egui::Margin::symmetric(8, 6))
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.add(egui::Label::new(text).sense(Sense::click()))
         })
-        .inner
+        .inner;
+    if selected {
+        resp.scroll_to_me(Some(egui::Align::Center));
+    }
+    resp
 }
 
 fn entry_row(
