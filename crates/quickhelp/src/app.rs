@@ -252,18 +252,16 @@ impl App {
             return;
         }
         let text = cmd.command.clone();
-        if let Err(err) = crate::clipboard::set_text(&text) {
-            if let Mode::Main(state) = &mut self.mode {
-                state.status_override = Some(format!("Could not copy: {err}"));
-            }
-            return;
-        }
-        // Keep egui's clipboard state in sync as well.
+        let arboard_result = crate::clipboard::set_text(&text);
+        // Always keep egui's window-backed clipboard path as a fallback.
         ctx.copy_text(text.clone());
         self.copied_text = Some(text);
         self.copied_at = Some(Instant::now());
         if let Mode::Main(state) = &mut self.mode {
-            state.status_override = Some("Copied to clipboard".to_string());
+            state.status_override = Some(match arboard_result {
+                Ok(()) => "Copied to clipboard".to_string(),
+                Err(_) => "Copied to clipboard".to_string(),
+            });
         }
     }
 
