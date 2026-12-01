@@ -233,3 +233,19 @@ for the comparison build only.
 - **The main view is a T9 placeholder.** It shows the window/title/search/status
   shell needed by the lifecycle acceptance, but full search, rows, detail, and
   configure behavior remain for T10+.
+
+## T17: Final QA (2026-12-01)
+
+- **Linux first-frame timing:** one release launch on the Linux Mint X11
+  environment above, using the T17 missing-file fixture and
+  `QUICK_HELP_EXIT_AFTER_FIRST_FRAME=1`, recorded `first_frame_ms=197.29`.
+  Startup also created the expected empty database (`Uncategorized`, no
+  commands).
+- **Linux GUI spot check:** the release window opened with the Quick Help Center
+  title, the sample database overview rendered, and the search field showed
+  focus. Searching `tag:git` displayed four matching entries in the Git group
+  with a CLI detail pane. Screenshots were kept under `/tmp`.
+- **Acceptance remains incomplete:** a full pass over all T17 interactions and
+  the required second operating system was not completed in this session. The
+  T17 checklist is intentionally left unticked rather than treating spot checks
+  as cross-platform sign-off.
