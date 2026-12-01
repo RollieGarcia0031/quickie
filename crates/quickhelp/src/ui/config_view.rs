@@ -36,6 +36,7 @@ pub struct ConfigState {
     pub page: Page,
     pub selected_category: Option<String>,
     modal: Option<Modal>,
+    scroll_selected_into_view: bool,
 }
 
 impl ConfigState {
@@ -47,6 +48,7 @@ impl ConfigState {
             page: Page::Categories,
             selected_category,
             modal: None,
+            scroll_selected_into_view: true,
         }
     }
 
@@ -250,7 +252,7 @@ fn show_categories(ui: &mut egui::Ui, state: &mut ConfigState) {
                     state.selected_category = Some(name.clone());
                     open_category = Some(name.clone());
                 }
-                if is_selected {
+                if is_selected && state.scroll_selected_into_view {
                     resp.scroll_to_me(Some(egui::Align::Center));
                 }
             }
@@ -281,6 +283,7 @@ fn show_categories(ui: &mut egui::Ui, state: &mut ConfigState) {
         }
     });
 
+    let moved = move_up.is_some() || move_down.is_some();
     if let Some(name) = move_up {
         if move_category(&mut state.db.categories, &name, -1) {
             state.selected_category = Some(name);
@@ -290,6 +293,11 @@ fn show_categories(ui: &mut egui::Ui, state: &mut ConfigState) {
         if move_category(&mut state.db.categories, &name, 1) {
             state.selected_category = Some(name);
         }
+    }
+    if moved {
+        state.scroll_selected_into_view = true;
+    } else {
+        state.scroll_selected_into_view = false;
     }
     if let Some(name) = delete_category_name {
         let count = count_commands(&state.db.commands, &name);
