@@ -95,7 +95,7 @@ Spec references like (SPEC 7.4) point into `SPEC.md`. Feature IDs (M1, S4, C3, .
 - Clicking a category enters it (back row at top). Esc clears search first, then closes the window on a second press.
 - Highlighted spans are visible and correct for `ffmpeg mp4`.
 
-### [ ] T11. Detail pane, copy, open (M6, M7, M8, SPEC 9.5, 11.2, 11.3)
+### [x] T11. Detail pane, copy, open (M6, M7, M8, SPEC 9.5, 11.2, 11.3)
 **Do** `ui/detail.rs`, `clipboard.rs` (including the Linux `--hold-clipboard` child, SPEC 11.2), `links.rs` (scheme allow-list and normalization).
 **Accept**
 - Selecting an entry fills every part of the pane; empty notes hide the notes card; URL entries show **Open in Browser**; an empty command disables **Copy**.

@@ -12,6 +12,7 @@ pub fn show(
     selected: Option<&Command>,
     query: &Query,
     raw_search: &str,
+    copied_feedback: bool,
 ) -> Vec<Action> {
     let mut actions = Vec::new();
     let searching = !raw_search.trim().is_empty() || !query.is_empty();
@@ -39,8 +40,13 @@ pub fn show(
                     ui.add_space(8.0);
                     ui.horizontal_wrapped(|ui| {
                         let copy_enabled = !cmd.command.is_empty();
+                        let copy_label = if copied_feedback && copy_enabled {
+                            "Copied!"
+                        } else {
+                            "Copy Command"
+                        };
                         if ui
-                            .add_enabled(copy_enabled, egui::Button::new("Copy Command"))
+                            .add_enabled(copy_enabled, egui::Button::new(copy_label))
                             .clicked()
                         {
                             actions.push(Action::CopySelected);
