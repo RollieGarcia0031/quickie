@@ -20,6 +20,7 @@ pub enum PathChoice {
 pub enum SettingsAction {
     Reload,
     Reveal,
+    ResetDefaultOverride,
     ChangePath {
         path: PathBuf,
         choice: PathChoice,
@@ -73,6 +74,14 @@ impl SettingsViewState {
         self.error = None;
     }
 
+    /// Updates path metadata without changing the Configure database contents.
+    pub fn update_location(&mut self, path: PathBuf, source: Source) {
+        self.path = path;
+        self.source = source;
+        self.error = None;
+        self.dialog = None;
+    }
+
     /// Reopens the explicit existing-file choices after a create-only write race.
     pub fn request_existing_choice(&mut self, path: PathBuf, reset_default: bool) {
         self.error = None;
@@ -82,6 +91,11 @@ impl SettingsViewState {
     #[cfg(test)]
     pub(crate) fn has_existing_file_choice(&self) -> bool {
         matches!(self.dialog.as_ref(), Some((_, DialogKind::ExistingFile, _)))
+    }
+
+    #[cfg(test)]
+    pub(crate) fn source(&self) -> Source {
+        self.source
     }
 }
 
@@ -165,16 +179,8 @@ fn select_path(
     actions: &mut Vec<SettingsAction>,
 ) {
     if path == state.path {
-        if reset_default && state.source != Source::Default {
-            actions.push(SettingsAction::ChangePath {
-                path: path.clone(),
-                choice: if path.exists() {
-                    PathChoice::UseExisting
-                } else {
-                    PathChoice::StartEmpty
-                },
-                reset_default: true,
-            });
+        if reset_default && state.source == Source::Settings {
+            actions.push(SettingsAction::ResetDefaultOverride);
         }
         return;
     }
@@ -349,5 +355,23 @@ mod tests {
             Some((path, DialogKind::MoveOrCopy, false)) if path == target
         ));
         assert!(actions.is_empty());
+    }
+
+    #[test]
+    fn resetting_an_equal_settings_path_requests_only_a_metadata_reset() {
+        let dir = ScratchDir::new();
+        let path = dir.path("commands.json");
+        std::fs::write(&path, "current data").unwrap();
+        let mut state =
+            SettingsViewState::new(path.clone(), path.clone(), Source::Settings, false, None);
+        let mut actions = Vec::new();
+
+        select_path(&mut state, path, true, &mut actions);
+
+        assert!(state.dialog.is_none());
+        assert!(matches!(
+            actions.as_slice(),
+            [SettingsAction::ResetDefaultOverride]
+        ));
     }
 }

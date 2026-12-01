@@ -7,9 +7,7 @@ use quickhelp_core::categories::{
     next_selection_after_delete, swap_within_category, validate_new_name,
 };
 use quickhelp_core::model::{DEFAULT_CATEGORY, DEFAULT_TITLE};
-#[cfg(test)]
-use quickhelp_core::Source;
-use quickhelp_core::{commit_entry, Command, CommandDatabase, EntryDraft, Kind};
+use quickhelp_core::{commit_entry, Command, CommandDatabase, EntryDraft, Kind, Source};
 
 use crate::app::Action;
 use crate::ui::{settings_view, widgets};
@@ -307,6 +305,9 @@ pub fn show(ui: &mut egui::Ui, state: &mut ConfigState) -> (Vec<Action>, Option<
                 .map(|action| match action {
                     settings_view::SettingsAction::Reload => Action::SettingsReload,
                     settings_view::SettingsAction::Reveal => Action::SettingsReveal,
+                    settings_view::SettingsAction::ResetDefaultOverride => {
+                        Action::SettingsResetDefaultOverride
+                    }
                     settings_view::SettingsAction::ChangePath {
                         path,
                         choice,
@@ -977,6 +978,10 @@ impl ConfigState {
         self.settings.set_error(message);
     }
 
+    pub fn update_settings_location(&mut self, path: std::path::PathBuf, source: Source) {
+        self.settings.update_location(path, source);
+    }
+
     pub fn request_settings_existing_choice(
         &mut self,
         path: std::path::PathBuf,
@@ -995,6 +1000,11 @@ impl ConfigState {
     #[cfg(test)]
     pub(crate) fn has_settings_existing_choice(&self) -> bool {
         self.settings.has_existing_file_choice()
+    }
+
+    #[cfg(test)]
+    pub(crate) fn settings_source(&self) -> Source {
+        self.settings.source()
     }
 }
 

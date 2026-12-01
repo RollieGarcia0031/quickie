@@ -24,6 +24,7 @@ pub enum Action {
     SaveConfig,
     SettingsReload,
     SettingsReveal,
+    SettingsResetDefaultOverride,
     SettingsChangePath {
         path: PathBuf,
         choice: settings_view::PathChoice,
@@ -240,6 +241,7 @@ impl App {
                 self.save_config();
             }
             Action::SettingsReload => self.reload_settings_data(),
+            Action::SettingsResetDefaultOverride => self.reset_default_override(),
             Action::SettingsReveal => {
                 if let Some(parent) = self.data_path.parent() {
                     let _ = open::that_detached(parent);
@@ -376,6 +378,27 @@ impl App {
                 }
             }
             Err(error) => self.set_settings_error(error.to_string()),
+        }
+    }
+
+    fn reset_default_override(&mut self) {
+        if self.env_data_override || self.data_path != self.default_data_path {
+            return;
+        }
+
+        let mut next_settings = self.settings.clone();
+        next_settings.commands_path = None;
+        if let Err(error) = next_settings.save(&self.settings_path) {
+            self.set_settings_error(error.to_string());
+            return;
+        }
+
+        self.settings = next_settings;
+        self.settings_notice = None;
+        self.data_source = Source::Default;
+        let path = self.data_path.clone();
+        if let Mode::Config(state) = &mut self.mode {
+            state.update_settings_location(path, Source::Default);
         }
     }
 
@@ -838,6 +861,74 @@ mod tests {
             .unwrap()
             .commands
             .is_empty());
+    }
+
+    #[test]
+    fn equal_default_path_reset_only_updates_metadata_and_preserves_config_edits() {
+        let dir = ScratchDir::new();
+        let default_path = dir.path("default/commands.json");
+        let original_database = database("Original");
+        CommandStore::new(&default_path)
+            .save(&original_database)
+            .unwrap();
+        let settings_path = dir.path("config/settings.json");
+        let settings = Settings {
+            commands_path: Some(default_path.to_string_lossy().into_owned()),
+            ..Settings::default()
+        };
+        settings.save(&settings_path).unwrap();
+
+        let mut app = App::new(
+            Instant::now(),
+            AppPaths {
+                settings: settings_path.clone(),
+                default_data: default_path.clone(),
+                data: default_path.clone(),
+            },
+            SettingsLoad {
+                settings,
+                notice: None,
+            },
+            Source::Settings,
+            false,
+            None,
+        );
+        let settings_view = settings_view::SettingsViewState::new(
+            default_path.clone(),
+            default_path.clone(),
+            Source::Settings,
+            false,
+            None,
+        );
+        let mut config = config_view::ConfigState::with_settings(app.db.clone(), settings_view);
+        config.page = config_view::Page::Settings;
+        config.db.commands[0].title = "Unsaved Configure edit".to_string();
+        assert!(config.is_dirty());
+        app.mode = Mode::Config(Box::new(config));
+
+        let on_disk_database = database("Changed on disk while Configure is open");
+        CommandStore::new(&default_path)
+            .save(&on_disk_database)
+            .unwrap();
+
+        app.reset_default_override();
+
+        assert_eq!(app.settings.commands_path, None);
+        assert_eq!(app.data_source, Source::Default);
+        assert_eq!(app.data_path, default_path);
+        assert_eq!(Settings::load(&settings_path).settings.commands_path, None);
+        assert_eq!(
+            CommandStore::new(&default_path).load().unwrap(),
+            on_disk_database
+        );
+        let Mode::Config(config) = &app.mode else {
+            panic!("metadata-only reset must leave Configure open");
+        };
+        assert_eq!(config.page, config_view::Page::Settings);
+        assert_eq!(config.db.commands[0].title, "Unsaved Configure edit");
+        assert_eq!(config.original.commands[0].title, "Original");
+        assert!(config.is_dirty());
+        assert_eq!(config.settings_source(), Source::Default);
     }
 
     #[test]
