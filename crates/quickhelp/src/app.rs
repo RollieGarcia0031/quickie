@@ -112,6 +112,24 @@ impl App {
                 ctx.send_viewport_cmd(egui::ViewportCommand::Close);
             }
             Action::RetryLoad => {
+                // If a previous path change failed to persist settings, retry saving
+                // the selected path before loading it instead of falling back.
+                if !self.env_data_override
+                    && matches!(self.data_source, Source::Settings)
+                    && self.settings.commands_path.as_deref()
+                        != Some(&self.data_path.to_string_lossy())
+                {
+                    self.settings.commands_path =
+                        Some(self.data_path.to_string_lossy().into_owned());
+                }
+                if !self.env_data_override && matches!(self.data_source, Source::Settings) {
+                    if let Err(err) = self.settings.save(&self.settings_path) {
+                        self.mode = Mode::Error {
+                            message: err.to_string(),
+                        };
+                        return;
+                    }
+                }
                 self.load_database();
             }
             Action::OpenDataFolder => {
@@ -129,14 +147,14 @@ impl App {
                     .pick_file()
                 {
                     self.settings.commands_path = Some(path.to_string_lossy().into_owned());
+                    self.data_path = path;
+                    self.data_source = Source::Settings;
                     if let Err(err) = self.settings.save(&self.settings_path) {
                         self.mode = Mode::Error {
                             message: err.to_string(),
                         };
                         return;
                     }
-                    self.data_path = path;
-                    self.data_source = Source::Settings;
                     self.load_database();
                 }
             }
