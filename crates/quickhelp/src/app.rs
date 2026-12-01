@@ -263,7 +263,21 @@ impl App {
             }
             return;
         }
-        match open::that_detached(cmd.command.trim()) {
+        let target = match crate::links::normalize(&cmd.command) {
+            Ok(target) => target,
+            Err(scheme_or_reason) => {
+                if let Mode::Main(state) = &mut self.mode {
+                    if scheme_or_reason == "empty" {
+                        state.status_override = Some("Unsupported link: empty".to_string());
+                    } else {
+                        state.status_override =
+                            Some(format!("Unsupported link: {scheme_or_reason}"));
+                    }
+                }
+                return;
+            }
+        };
+        match open::that_detached(&target) {
             Ok(()) => {}
             Err(err) => {
                 if let Mode::Main(state) = &mut self.mode {

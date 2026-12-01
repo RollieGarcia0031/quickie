@@ -2,6 +2,7 @@
 
 mod app;
 mod instance;
+mod links;
 mod ui;
 
 use std::path::{Path, PathBuf};
