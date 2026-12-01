@@ -78,7 +78,7 @@ Spec references like (SPEC 7.4) point into `SPEC.md`. Feature IDs (M1, S4, C3, .
 
 ## Phase C: Application shell
 
-### [ ] T9. App shell (`main.rs`, `app.rs`, `instance.rs`, `ui/error_view.rs`) (D4, D6)
+### [x] T9. App shell (`main.rs`, `app.rs`, `instance.rs`, `ui/error_view.rs`) (D4, D6)
 **Do** SPEC 8: resolve settings and data path, single-instance lock, first-run adoption dialog (SPEC 6.5), `load_or_create`, ErrorView with Retry / Choose another file / Open folder / Quit, `QUICK_HELP_EXIT_AFTER_FIRST_FRAME`, window flags (SPEC 9.1), light/dark theme, `theme.rs` colors. App state is a single struct; UI code emits `Action`s which are applied once per frame.
 **Accept**
 - Launching with a missing path creates an empty database and shows an empty main window.

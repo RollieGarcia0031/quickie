@@ -215,3 +215,21 @@ for the comparison build only.
   generates 5,000 deterministic entries; release timing on the development
   machine is roughly 17 ms for `docker deploy` and 7 ms for `/docker/i` per
   query, dominated by fuzzy word scoring on multi-token literal queries.
+
+## T9: App shell and startup behavior (2026-12-01)
+
+- **The single-instance lock uses `fs4::FileExt::try_lock` on a normal file.** It
+  keeps the handle alive for the process lifetime; lock contention exits with code
+  0 and no window. If the lock file cannot be created or locked for a non-contention
+  reason, the app continues without enforcement (SPEC 8.1).
+- **First-run adoption is handled as an in-app mode before loading the default
+  database.** "Use existing file" writes `settings.json` with that path and loads
+  it. "Start fresh" saves `settings.json` and creates the default empty database,
+  so the dialog does not reappear on the next launch.
+- **`QUICK_HELP_DATA` disables file-reassignment UI in ErrorView.** T9 wires the
+  "Choose another file" action through `settings.json`; when the environment
+  override is active, the action is a no-op and T14 will expose the read-only
+  explanation.
+- **The main view is a T9 placeholder.** It shows the window/title/search/status
+  shell needed by the lifecycle acceptance, but full search, rows, detail, and
+  configure behavior remain for T10+.
