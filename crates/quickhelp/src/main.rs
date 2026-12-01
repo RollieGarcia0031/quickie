@@ -12,7 +12,7 @@ use std::time::Instant;
 use directories::ProjectDirs;
 use quickhelp_core::{legacy_candidate, resolve_data_file, Settings, Source};
 
-use app::App;
+use app::{App, AppPaths};
 use instance::InstanceLock;
 
 fn main() -> eframe::Result<()> {
@@ -83,9 +83,12 @@ fn main() -> eframe::Result<()> {
         Box::new(move |_cc| {
             Ok(Box::new(App::new(
                 started,
-                settings_path,
+                AppPaths {
+                    settings: settings_path,
+                    default_data: default_data_path,
+                    data: data_path,
+                },
                 settings_load,
-                data_path,
                 data_source,
                 env_data_override,
                 adoption_legacy,
