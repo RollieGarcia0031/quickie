@@ -1,45 +1,274 @@
-//! Minimal main view shell. Full behavior is implemented in T10/T11.
+//! Main view: search, category navigation, results, detail pane.
 
-use eframe::egui;
+use eframe::egui::{self, Color32, FontId, Key, RichText, Sense};
 
-use quickhelp_core::CommandDatabase;
+use quickhelp_core::categories::{commands_in, count_commands};
+use quickhelp_core::{parse_query, ranked_groups, CommandDatabase, Query, SearchIndex};
 
 use crate::app::Action;
+use crate::ui::{detail, widgets};
 
-/// State for the main view.
-#[derive(Default)]
-pub struct MainViewState {
-    pub search: String,
+/// A row in the results list.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Row {
+    CategoryHeader { name: String, count: usize },
+    Category { name: String, count: usize },
+    Back,
+    Entry { index: usize },
+    Empty { query: String },
 }
 
-/// Draws the main view. Returns actions to be applied by the app.
+impl Row {
+    pub fn selectable(&self) -> bool {
+        matches!(self, Row::Category { .. } | Row::Back | Row::Entry { .. })
+    }
+}
+
+/// Main view state.
+pub struct MainViewState {
+    pub search_text: String,
+    pub active_category: Option<String>,
+    pub rows: Vec<Row>,
+    pub selected: Option<usize>,
+    pub parsed_query: Query,
+    pub focus_search: bool,
+    pub status_override: Option<String>,
+}
+
+impl Default for MainViewState {
+    fn default() -> Self {
+        Self {
+            search_text: String::new(),
+            active_category: None,
+            rows: Vec::new(),
+            selected: None,
+            parsed_query: parse_query(""),
+            focus_search: true,
+            status_override: None,
+        }
+    }
+}
+
+/// Actions produced by the main view, applied by the app after drawing.
+#[derive(Debug, Clone)]
+pub enum MainAction {
+    ActivateRow(usize),
+    MoveSelection(isize),
+    FocusSearch,
+    ClearSearch,
+    Quit,
+}
+
+impl MainViewState {
+    pub fn rebuild(&mut self, db: &CommandDatabase, index: &SearchIndex) {
+        let query = parse_query(&self.search_text);
+        self.parsed_query = query.clone();
+        self.rows.clear();
+
+        if !query.is_empty() {
+            let ranked = index.search(&db.commands, &query);
+            if ranked.is_empty() {
+                self.rows.push(Row::Empty {
+                    query: self.search_text.trim().to_string(),
+                });
+                self.selected = None;
+            } else {
+                let groups = ranked_groups(&db.commands, &ranked, &db.categories);
+                for (name, indices) in groups {
+                    self.rows.push(Row::CategoryHeader {
+                        name: name.clone(),
+                        count: indices.len(),
+                    });
+                    for idx in indices {
+                        self.rows.push(Row::Entry { index: idx });
+                    }
+                }
+                self.selected = self.first_selectable();
+            }
+        } else if let Some(cat) = &self.active_category {
+            let count = count_commands(&db.commands, cat);
+            self.rows.push(Row::Back);
+            self.rows.push(Row::CategoryHeader {
+                name: cat.clone(),
+                count,
+            });
+            for idx in commands_in(&db.commands, cat) {
+                self.rows.push(Row::Entry { index: idx });
+            }
+            self.selected = self.first_entry_row();
+            // if no entries, leave selection on back? back is selectable
+            if self.selected.is_none() {
+                self.selected = self.first_selectable();
+            }
+        } else {
+            for cat in &db.categories {
+                let count = count_commands(&db.commands, cat);
+                self.rows.push(Row::Category {
+                    name: cat.clone(),
+                    count,
+                });
+            }
+            self.selected = None;
+        }
+
+        // clear transient status on rebuild as SPEC 9.6 says message statuses stay until next rebuild
+        self.status_override = None;
+    }
+
+    fn first_selectable(&self) -> Option<usize> {
+        self.rows.iter().position(|r| r.selectable())
+    }
+
+    fn first_entry_row(&self) -> Option<usize> {
+        self.rows
+            .iter()
+            .position(|r| matches!(r, Row::Entry { .. }))
+    }
+
+    pub fn move_selection(&mut self, delta: isize) {
+        let selectable: Vec<usize> = self
+            .rows
+            .iter()
+            .enumerate()
+            .filter_map(|(i, r)| r.selectable().then_some(i))
+            .collect();
+        if selectable.is_empty() {
+            self.selected = None;
+            return;
+        }
+        let current_pos = self
+            .selected
+            .and_then(|s| selectable.iter().position(|i| *i == s));
+        let next_pos = match current_pos {
+            Some(pos) => {
+                let len = selectable.len() as isize;
+                let mut n = pos as isize + delta;
+                if n < 0 {
+                    n = 0;
+                }
+                if n >= len {
+                    n = len - 1;
+                }
+                n as usize
+            }
+            None => {
+                if delta > 0 {
+                    0
+                } else {
+                    selectable.len() - 1
+                }
+            }
+        };
+        self.selected = Some(selectable[next_pos]);
+    }
+
+    pub fn selected_entry_index(&self) -> Option<usize> {
+        let sel = self.selected?;
+        match self.rows.get(sel) {
+            Some(Row::Entry { index }) => Some(*index),
+            _ => None,
+        }
+    }
+}
+
 pub fn show(
     ui: &mut egui::Ui,
     db: &CommandDatabase,
+    index: &SearchIndex,
     state: &mut MainViewState,
     settings_notice: Option<&str>,
 ) -> Vec<Action> {
-    let mut actions = Vec::new();
+    let mut main_actions: Vec<MainAction> = Vec::new();
+    let mut actions: Vec<Action> = Vec::new();
 
-    let escape = ui.input(|i| i.key_pressed(egui::Key::Escape));
+    // keyboard input
+    let (up, down, enter, escape, ctrl_f, ctrl_comma) = ui.input(|i| {
+        (
+            i.key_pressed(Key::ArrowUp),
+            i.key_pressed(Key::ArrowDown),
+            i.key_pressed(Key::Enter),
+            i.key_pressed(Key::Escape),
+            i.modifiers.command && i.key_pressed(Key::F),
+            i.modifiers.command && i.key_pressed(Key::Comma),
+        )
+    });
+
+    if ctrl_f {
+        main_actions.push(MainAction::FocusSearch);
+    }
+    if ctrl_comma {
+        actions.push(Action::OpenConfigure);
+    }
+    if up {
+        main_actions.push(MainAction::MoveSelection(-1));
+    }
+    if down {
+        main_actions.push(MainAction::MoveSelection(1));
+    }
     if escape {
-        if state.search.is_empty() {
-            actions.push(Action::Quit);
+        if !state.search_text.is_empty() {
+            main_actions.push(MainAction::ClearSearch);
         } else {
-            state.search.clear();
+            main_actions.push(MainAction::Quit);
+        }
+    }
+    if enter {
+        if let Some(sel) = state.selected {
+            main_actions.push(MainAction::ActivateRow(sel));
         }
     }
 
-    egui::Panel::bottom("status_bar").show(ui, |ui| {
-        ui.horizontal(|ui| {
-            let categories = db.categories.len();
-            let entries = db.commands.len();
-            let mut status = format!("{categories} categories · {entries} entries");
-            if let Some(notice) = settings_notice {
-                if !notice.trim().is_empty() {
-                    status = notice.to_string();
+    // apply main actions that affect state before drawing? We'll collect and apply after, but selection move/clear affects drawing.
+    // Better: apply internal actions now to local state copy? Simpler to mutate state via actions after gathering UI actions?
+    // We'll handle internal state changes by applying to state directly in a deferred pass here.
+    // pre-apply keyboard state changes to have consistent frame
+    for ma in &main_actions {
+        match ma {
+            MainAction::MoveSelection(delta) => state.move_selection(*delta),
+            MainAction::FocusSearch => state.focus_search = true,
+            MainAction::ClearSearch => {
+                state.search_text.clear();
+                state.rebuild(db, index);
+            }
+            MainAction::Quit => actions.push(Action::Quit),
+            MainAction::ActivateRow(row) => {
+                if let Some(row_data) = state.rows.get(*row).cloned() {
+                    match row_data {
+                        Row::Category { name, .. } => {
+                            state.active_category = Some(name);
+                            state.search_text.clear();
+                            state.rebuild(db, index);
+                        }
+                        Row::Back => {
+                            state.active_category = None;
+                            state.rebuild(db, index);
+                        }
+                        Row::Entry { index: entry_idx } => {
+                            if let Some(cmd) = db.commands.get(entry_idx) {
+                                let is_url_empty =
+                                    cmd.kind.is_url() && cmd.command.trim().is_empty();
+                                if is_url_empty {
+                                    // T11: open link; placeholder no-op for now
+                                    state.status_override =
+                                        Some("Unsupported link: empty".to_string());
+                                } else {
+                                    // T11 copy; placeholder status
+                                    state.status_override = Some("Copied to clipboard".to_string());
+                                    actions.push(Action::CopyCommand(entry_idx));
+                                }
+                            }
+                        }
+                        _ => {}
+                    }
                 }
             }
+        }
+    }
+
+    // status bar
+    egui::Panel::bottom("status_bar").show(ui, |ui| {
+        ui.horizontal(|ui| {
+            let status = status_text(db, state, settings_notice);
             ui.label(status);
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 ui.label("Enter Copy   ↑↓ Browse   Ctrl+F Search   Esc Close");
@@ -47,26 +276,312 @@ pub fn show(
         });
     });
 
-    egui::CentralPanel::default().show(ui, |ui| {
-        ui.heading("Quick Help Center");
-        ui.add_space(8.0);
+    // top area
+    egui::Panel::top("top_bar").show(ui, |ui| {
+        ui.add_space(4.0);
+        ui.horizontal(|ui| {
+            ui.heading("Quick Help Center");
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if ui.button("Configure").clicked() {
+                    actions.push(Action::OpenConfigure);
+                }
+            });
+        });
+        ui.add_space(6.0);
         let response = ui.add(
-            egui::TextEdit::singleline(&mut state.search)
+            egui::TextEdit::singleline(&mut state.search_text)
                 .hint_text("Search titles, tags, commands…  re:regex  tag:name")
                 .desired_width(f32::INFINITY),
         );
-        if ui.input(|i| i.modifiers.command && i.key_pressed(egui::Key::F)) {
+        let response = response.on_hover_text(
+            "All words must match. Use \"quoted phrases\", re:pattern (or /pattern/i) for regex, and tag:name to filter by tag.",
+        );
+        if state.focus_search {
             response.request_focus();
+            state.focus_search = false;
         }
-        ui.add_space(12.0);
-        ui.separator();
-        ui.add_space(12.0);
-        if db.commands.is_empty() && db.categories.len() <= 1 {
-            ui.label("No entries yet. Press Ctrl+, to configure.");
-        } else {
-            ui.label(format!("{} categories available.", db.categories.len()));
+        if response.changed() {
+            state.rebuild(db, index);
         }
+        ui.add_space(4.0);
+    });
+
+    // main content
+    let selected_entry = state
+        .selected_entry_index()
+        .and_then(|i| db.commands.get(i));
+
+    egui::CentralPanel::default().show(ui, |ui| {
+        let total = ui.available_width();
+        let left_width = (total * 0.45).clamp(320.0, 460.0);
+        ui.horizontal_top(|ui| {
+            ui.allocate_ui_with_layout(
+                egui::vec2(left_width, ui.available_height()),
+                egui::Layout::top_down(egui::Align::Min),
+                |ui| {
+                    draw_results(ui, db, index, state);
+                },
+            );
+            ui.separator();
+            ui.allocate_ui_with_layout(
+                egui::vec2(ui.available_width(), ui.available_height()),
+                egui::Layout::top_down(egui::Align::Min),
+                |ui| {
+                    let detail_actions =
+                        detail::show(ui, selected_entry, &state.parsed_query, &state.search_text);
+                    actions.extend(detail_actions);
+                },
+            );
+        });
     });
 
     actions
+}
+
+fn draw_results(
+    ui: &mut egui::Ui,
+    db: &CommandDatabase,
+    index: &SearchIndex,
+    state: &mut MainViewState,
+) {
+    egui::ScrollArea::vertical()
+        .id_salt("results_list")
+        .auto_shrink([false, false])
+        .show(ui, |ui| {
+            let mut clicked: Option<usize> = None;
+            let mut activate: Option<usize> = None;
+            for row_idx in 0..state.rows.len() {
+                let row = state.rows[row_idx].clone();
+                let is_selected = state.selected == Some(row_idx);
+                match row {
+                    Row::CategoryHeader { name, count } => {
+                        ui.add_space(4.0);
+                        ui.horizontal(|ui| {
+                            ui.strong(&name);
+                            ui.with_layout(
+                                egui::Layout::right_to_left(egui::Align::Center),
+                                |ui| {
+                                    ui.small(format!("{count}"));
+                                },
+                            );
+                        });
+                        ui.separator();
+                    }
+                    Row::Category { name, count } => {
+                        let label =
+                            format!("{name}   {count} item{}", if count == 1 { "" } else { "s" });
+                        let resp = selectable_row(ui, &label, is_selected, None);
+                        if resp.clicked() {
+                            clicked = Some(row_idx);
+                            activate = Some(row_idx);
+                        }
+                    }
+                    Row::Back => {
+                        let resp = selectable_row(
+                            ui,
+                            "‹ All categories",
+                            is_selected,
+                            Some(Color32::GRAY),
+                        );
+                        if resp.clicked() {
+                            clicked = Some(row_idx);
+                            activate = Some(row_idx);
+                        }
+                    }
+                    Row::Entry { index } => {
+                        if let Some(cmd) = db.commands.get(index) {
+                            let resp = entry_row(
+                                ui,
+                                cmd,
+                                is_selected,
+                                &state.parsed_query,
+                                !state.search_text.trim().is_empty(),
+                            );
+                            if is_selected {
+                                resp.scroll_to_me(Some(egui::Align::Center));
+                            }
+                            if resp.clicked() {
+                                clicked = Some(row_idx);
+                            }
+                            if resp.double_clicked() {
+                                clicked = Some(row_idx);
+                                activate = Some(row_idx);
+                            }
+                        }
+                    }
+                    Row::Empty { query } => {
+                        ui.add_space(12.0);
+                        ui.label(
+                            RichText::new(format!("No commands found for '{query}'")).strong(),
+                        );
+                        ui.label(
+                            RichText::new("Press Esc to clear search, or browse categories.")
+                                .weak(),
+                        );
+                    }
+                }
+            }
+
+            if let Some(row_idx) = clicked {
+                state.selected = Some(row_idx);
+                state.status_override = None;
+            }
+            if let Some(row_idx) = activate {
+                match state.rows.get(row_idx).cloned() {
+                    Some(Row::Category { name, .. }) => {
+                        state.active_category = Some(name);
+                        state.search_text.clear();
+                        state.rebuild(db, index);
+                    }
+                    Some(Row::Back) => {
+                        state.active_category = None;
+                        state.rebuild(db, &SearchIndex::new(&db.commands));
+                    }
+                    Some(Row::Entry { .. }) => {
+                        // single click selects only; Enter/copy handled by keyboard/action
+                    }
+                    _ => {}
+                }
+            }
+        });
+}
+
+fn selectable_row(
+    ui: &mut egui::Ui,
+    text: &str,
+    selected: bool,
+    color: Option<Color32>,
+) -> egui::Response {
+    let fill = if selected {
+        ui.visuals().selection.bg_fill
+    } else {
+        Color32::TRANSPARENT
+    };
+    let mut text = RichText::new(text);
+    if let Some(color) = color {
+        text = text.color(color);
+    }
+    egui::Frame::new()
+        .fill(fill)
+        .inner_margin(egui::Margin::symmetric(8, 6))
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.add(egui::Label::new(text).sense(Sense::click()))
+        })
+        .inner
+}
+
+fn entry_row(
+    ui: &mut egui::Ui,
+    cmd: &quickhelp_core::Command,
+    selected: bool,
+    query: &Query,
+    searching: bool,
+) -> egui::Response {
+    let fill = if selected {
+        ui.visuals().selection.bg_fill
+    } else {
+        Color32::TRANSPARENT
+    };
+    let frame = egui::Frame::new()
+        .fill(fill)
+        .inner_margin(egui::Margin::symmetric(8, 6))
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.vertical(|ui| {
+                ui.horizontal(|ui| {
+                    let title_color = ui.visuals().strong_text_color();
+                    if searching && !query.is_empty() {
+                        let job = widgets::highlighted_job(
+                            &cmd.title,
+                            query,
+                            title_color,
+                            FontId::proportional(14.0),
+                            true,
+                        );
+                        ui.label(job);
+                    } else {
+                        ui.strong(&cmd.title);
+                    }
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        ui.small(if cmd.kind.is_url() { "URL" } else { "CLI" });
+                    });
+                });
+                let snippet = widgets::snippet(&cmd.command);
+                if !snippet.is_empty() {
+                    let color = ui.visuals().weak_text_color();
+                    if searching && !query.is_empty() {
+                        let job = widgets::highlighted_job(
+                            &snippet,
+                            query,
+                            color,
+                            FontId::monospace(11.5),
+                            true,
+                        );
+                        ui.label(job);
+                    } else {
+                        ui.label(RichText::new(snippet).monospace().weak());
+                    }
+                }
+                if !cmd.description.is_empty() {
+                    let color = ui.visuals().weak_text_color();
+                    if searching && !query.is_empty() {
+                        let job = widgets::highlighted_job(
+                            &cmd.description,
+                            query,
+                            color,
+                            FontId::proportional(12.0),
+                            true,
+                        );
+                        ui.label(job);
+                    } else {
+                        ui.label(RichText::new(&cmd.description).weak());
+                    }
+                }
+            });
+            ui.interact(
+                ui.min_rect(),
+                ui.make_persistent_id("entry_click"),
+                Sense::click(),
+            )
+        });
+    frame.inner
+}
+
+fn status_text(
+    db: &CommandDatabase,
+    state: &MainViewState,
+    settings_notice: Option<&str>,
+) -> String {
+    if let Some(msg) = &state.status_override {
+        return msg.clone();
+    }
+    if !state.search_text.trim().is_empty() || !state.parsed_query.is_empty() {
+        let match_count = state
+            .rows
+            .iter()
+            .filter(|r| matches!(r, Row::Entry { .. }))
+            .count();
+        if match_count == 0 {
+            return format!("0 matches for '{}'", state.search_text.trim());
+        }
+        return format!(
+            "{match_count} matching of {} total entries",
+            db.commands.len()
+        );
+    }
+    if let Some(cat) = &state.active_category {
+        let n = count_commands(&db.commands, cat);
+        return format!("{n} entries in {cat}");
+    }
+    if let Some(notice) = settings_notice {
+        if !notice.trim().is_empty() {
+            return notice.to_string();
+        }
+    }
+    format!(
+        "{} categories · {} entries",
+        db.categories.len(),
+        db.commands.len()
+    )
 }
