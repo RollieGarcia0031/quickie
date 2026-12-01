@@ -228,6 +228,10 @@ fn draw_dialog(
                     cancel = true;
                 }
             });
+            if choice.is_none() && !cancel && ui.input(|input| input.key_pressed(egui::Key::Enter))
+            {
+                choice = Some(PathChoice::Move);
+            }
         }
         DialogKind::ExistingFile => {
             ui.heading("That file already exists");
@@ -243,6 +247,10 @@ fn draw_dialog(
                     cancel = true;
                 }
             });
+            if choice.is_none() && !cancel && ui.input(|input| input.key_pressed(egui::Key::Enter))
+            {
+                choice = Some(PathChoice::UseExisting);
+            }
         }
     });
 
