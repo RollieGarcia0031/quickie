@@ -228,7 +228,8 @@ fn draw_dialog(
                     cancel = true;
                 }
             });
-            if ui.input(|input| input.key_pressed(egui::Key::Enter)) {
+            if choice.is_none() && !cancel && ui.input(|input| input.key_pressed(egui::Key::Enter))
+            {
                 choice = Some(PathChoice::Move);
             }
         }
@@ -246,7 +247,8 @@ fn draw_dialog(
                     cancel = true;
                 }
             });
-            if ui.input(|input| input.key_pressed(egui::Key::Enter)) {
+            if choice.is_none() && !cancel && ui.input(|input| input.key_pressed(egui::Key::Enter))
+            {
                 choice = Some(PathChoice::UseExisting);
             }
         }
