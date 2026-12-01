@@ -369,7 +369,13 @@ impl App {
 }
 
 impl eframe::App for App {
+    #[cfg(feature = "glow")]
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
+        self.maybe_spawn_linux_clipboard_holder();
+    }
+
+    #[cfg(not(feature = "glow"))]
+    fn on_exit(&mut self) {
         self.maybe_spawn_linux_clipboard_holder();
     }
 
