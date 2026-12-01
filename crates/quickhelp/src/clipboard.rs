@@ -1,7 +1,6 @@
 //! Clipboard integration and Linux hold-clipboard helper (SPEC 11.2).
 
 use std::io::Read;
-use std::process::{Command, Stdio};
 
 /// Hidden flag used by the detached Linux clipboard holder child.
 pub const HOLD_CLIPBOARD_FLAG: &str = "--hold-clipboard";
@@ -19,7 +18,15 @@ pub fn set_text(text: &str) -> Result<(), String> {
 /// Spawns a detached child process that keeps the Linux clipboard alive after exit.
 ///
 /// The text is passed on stdin. Errors are best-effort and intentionally ignored by caller.
+///
+/// Linux-only: X11/Wayland clipboards are owned by the process that set them, so they
+/// vanish on exit. Windows and macOS keep clipboard contents in the OS.
+#[cfg(target_os = "linux")]
 pub fn spawn_hold_child(text: &str) -> std::io::Result<()> {
+    use std::io::Write;
+    use std::os::unix::process::CommandExt;
+    use std::process::{Command, Stdio};
+
     let exe = std::env::current_exe()?;
     let mut child = Command::new(exe);
     child
@@ -28,29 +35,16 @@ pub fn spawn_hold_child(text: &str) -> std::io::Result<()> {
         .stdout(Stdio::null())
         .stderr(Stdio::null());
 
-    #[cfg(unix)]
-    {
-        use std::os::unix::process::CommandExt;
-        // Detach into a new session/process group so parent exit does not kill it.
-        unsafe {
-            child.pre_exec(|| {
-                libc::setsid();
-                Ok(())
-            });
-        }
-    }
-
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        const CREATE_NEW_PROCESS_GROUP: u32 = 0x00000200;
-        const DETACHED_PROCESS: u32 = 0x00000008;
-        child.creation_flags(CREATE_NEW_PROCESS_GROUP | DETACHED_PROCESS);
+    // Detach into a new session/process group so parent exit does not kill it.
+    unsafe {
+        child.pre_exec(|| {
+            libc::setsid();
+            Ok(())
+        });
     }
 
     let mut child = child.spawn()?;
     if let Some(mut stdin) = child.stdin.take() {
-        use std::io::Write;
         let _ = stdin.write_all(text.as_bytes());
     }
     Ok(())
