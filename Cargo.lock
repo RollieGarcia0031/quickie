@@ -2652,9 +2652,11 @@ dependencies = [
 name = "quickhelp"
 version = "0.1.0"
 dependencies = [
+ "arboard",
  "directories",
  "eframe",
  "fs4",
+ "libc",
  "open",
  "quickhelp-core",
  "rfd",

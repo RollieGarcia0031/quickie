@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod app;
+mod clipboard;
 mod instance;
 mod links;
 mod ui;
@@ -15,6 +16,11 @@ use app::App;
 use instance::InstanceLock;
 
 fn main() -> eframe::Result<()> {
+    let args: Vec<String> = std::env::args().collect();
+    if crate::clipboard::is_hold_child_mode(&args) {
+        std::process::exit(crate::clipboard::run_hold_child());
+    }
+
     let started = Instant::now();
 
     let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));

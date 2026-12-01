@@ -51,6 +51,8 @@ pub struct App {
     exit_after_first_frame: bool,
     first_paint_confirmed: bool,
     window_level_applied: bool,
+    copied_at: Option<Instant>,
+    copied_text: Option<String>,
     pending_actions: Vec<Action>,
 }
 
@@ -82,6 +84,8 @@ impl App {
                 .unwrap_or(false),
             first_paint_confirmed: false,
             window_level_applied: false,
+            copied_at: None,
+            copied_text: None,
             pending_actions: Vec::new(),
         };
 
@@ -247,7 +251,17 @@ impl App {
         if cmd.command.is_empty() {
             return;
         }
-        ctx.copy_text(cmd.command.clone());
+        let text = cmd.command.clone();
+        if let Err(err) = crate::clipboard::set_text(&text) {
+            if let Mode::Main(state) = &mut self.mode {
+                state.status_override = Some(format!("Could not copy: {err}"));
+            }
+            return;
+        }
+        // Keep egui's clipboard state in sync as well.
+        ctx.copy_text(text.clone());
+        self.copied_text = Some(text);
+        self.copied_at = Some(Instant::now());
         if let Mode::Main(state) = &mut self.mode {
             state.status_override = Some("Copied to clipboard".to_string());
         }
@@ -340,13 +354,34 @@ impl App {
             }
         }
     }
+
+    fn copied_feedback_active(&self) -> bool {
+        self.copied_at
+            .is_some_and(|t| t.elapsed() < std::time::Duration::from_millis(1500))
+    }
+
+    fn maybe_spawn_linux_clipboard_holder(&mut self) {
+        #[cfg(target_os = "linux")]
+        {
+            if let Some(text) = self.copied_text.clone() {
+                let _ = crate::clipboard::spawn_hold_child(&text);
+            }
+        }
+    }
 }
 
 impl eframe::App for App {
+    fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
+        self.maybe_spawn_linux_clipboard_holder();
+    }
+
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         crate::ui::theme::apply(&ctx);
         self.handle_first_frame(&ctx, frame);
+        if self.copied_feedback_active() {
+            ctx.request_repaint_after(std::time::Duration::from_millis(100));
+        }
 
         let mut actions = Vec::new();
         match &mut self.mode {
@@ -359,12 +394,16 @@ impl eframe::App for App {
                 actions.extend(error_view::show(ui, &msg));
             }
             Mode::Main(state) => {
+                let copied_feedback = self
+                    .copied_at
+                    .is_some_and(|t| t.elapsed() < std::time::Duration::from_millis(1500));
                 actions.extend(main_view::show(
                     ui,
                     &self.db,
                     &self.search_index,
                     state,
                     self.settings_notice.as_deref(),
+                    copied_feedback,
                 ));
             }
         }

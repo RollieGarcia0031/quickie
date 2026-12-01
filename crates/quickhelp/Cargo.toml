@@ -13,9 +13,11 @@ glow = ["eframe/glow"]
 wgpu = ["eframe/wgpu"]
 
 [dependencies]
+arboard = { version = "3.7.0", default-features = false, features = ["wayland-data-control"] }
 directories = "6.0.0"
 eframe = { version = "0.37.0", default-features = false, features = ["accesskit", "clipboard", "default_fonts", "links", "system_fonts", "wayland", "x11"] }
 fs4 = "1.1.0"
+libc = "0.2.191"
 open = "5.4.5"
 quickhelp-core = { path = "../quickhelp-core" }
 rfd = "0.18.0"

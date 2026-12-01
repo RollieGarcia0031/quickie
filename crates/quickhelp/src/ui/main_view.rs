@@ -177,6 +177,7 @@ pub fn show(
     index: &SearchIndex,
     state: &mut MainViewState,
     settings_notice: Option<&str>,
+    copied_feedback: bool,
 ) -> Vec<Action> {
     let mut main_actions: Vec<MainAction> = Vec::new();
     let mut actions: Vec<Action> = Vec::new();
@@ -323,8 +324,13 @@ pub fn show(
                 egui::vec2(ui.available_width(), ui.available_height()),
                 egui::Layout::top_down(egui::Align::Min),
                 |ui| {
-                    let detail_actions =
-                        detail::show(ui, selected_entry, &state.parsed_query, &state.search_text);
+                    let detail_actions = detail::show(
+                        ui,
+                        selected_entry,
+                        &state.parsed_query,
+                        &state.search_text,
+                        copied_feedback,
+                    );
                     actions.extend(detail_actions);
                 },
             );
