@@ -5,6 +5,8 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use quickhelp_core::model::Command;
+use quickhelp_core::search::score::match_score;
 use quickhelp_core::search::{parse_query, tokenize};
 use serde_json::Value;
 
@@ -60,6 +62,38 @@ fn golden_parse_cases() {
                 query.regex_flags,
                 parsed["regex_flags"].as_str().expect("regex flags"),
                 "regex flags for {raw:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn golden_match_scores() {
+    let text = fs::read_to_string(golden("search_cases.json")).expect("read golden");
+    let root: Value = serde_json::from_str(&text).expect("parse golden");
+    let cases = root["cases"].as_array().expect("cases array");
+    assert_eq!(cases.len(), 90, "golden case count");
+
+    let loaded = fs::read_to_string(golden("sample_loaded.json")).expect("read loaded");
+    let loaded: Value = serde_json::from_str(&loaded).expect("parse loaded");
+    let commands: Vec<Command> = loaded["commands"]
+        .as_array()
+        .expect("commands array")
+        .iter()
+        .map(|entry| Command::from_value(entry).expect("command entry"))
+        .collect();
+    assert_eq!(commands.len(), 23, "sample entry count");
+
+    for case in cases {
+        let raw = case["query"].as_str().expect("query");
+        let query = parse_query(raw);
+        for result in case["results"].as_array().expect("results") {
+            let index = result["index"].as_u64().expect("index") as usize;
+            let expected = result["score"].as_f64().expect("score");
+            let got = match_score(&commands[index], &query);
+            assert!(
+                (got - expected).abs() <= 1e-3,
+                "score for {raw:?} at index {index}: got {got}, expected {expected}"
             );
         }
     }

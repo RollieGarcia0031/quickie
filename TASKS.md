@@ -59,7 +59,7 @@ Spec references like (SPEC 7.4) point into `SPEC.md`. Feature IDs (M1, S4, C3, .
 **Do** `tokenize`, `parse_query`, `Query` (SPEC 7.1), regex building with flags and size limits.
 **Accept** `tests/golden_search.rs` (first part): for all 90 cases `parsed.tokens` and `parsed.tags` match exactly, `parsed.pattern` matches the pattern text (or none), `empty` matches, and `regex_flags` is checked only for `/…/flags` queries (SPEC 15 notes). Plus unit tests: `don't` stays one token; `tag:"audio files"` yields tag `audio files`; `"unclosed quote` does not panic; `/foo/I` and `/foo/z` fall back to literal; `re:(` falls back to literal `(`.
 
-### [ ] T7. Fuzzy + word score (`search/fuzzy.rs`, `search/score.rs`) (S6, S7)
+### [x] T7. Fuzzy + word score (`search/fuzzy.rs`, `search/score.rs`) (S6, S7)
 **Do** `ratio(&str,&str) -> f64` (Ratcliff/Obershelp, SPEC 7.3), `word_score`, `match_score` (SPEC 7.4) with the weights table as `const`s.
 **Accept**
 - `tests/golden_fuzzy.rs`: all 30 cases within 1e-9.
