@@ -1,3 +1,4 @@
+pub mod config_view;
 pub mod detail;
 pub mod error_view;
 pub mod main_view;

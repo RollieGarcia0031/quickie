@@ -108,7 +108,7 @@ Spec references like (SPEC 7.4) point into `SPEC.md`. Feature IDs (M1, S4, C3, .
 
 ## Phase D: Configure
 
-### [ ] T12. Configure: Categories page (C1-C4, C7)
+### [x] T12. Configure: Categories page (C1-C4, C7)
 **Do** `ui/config_view.rs`: clone-based `ConfigState`, Categories page, add (modal prompt + validation errors), delete (confirmation modal, default button Cancel), Up/Down, single-click select + double-click open, header `Settings` button (page stub), footer Cancel/Save with the discard confirmation, Save wiring (`store.save`, error modal showing the real path, success resets the main view and sets `Saved changes`).
 **Accept** (manual): add `Test`, move it to the top, Save, relaunch: order persists. Add duplicate `test`: error `Category "Test" already exists.`. Delete `Git` (4 entries): confirmation says `Its 4 commands will move to Uncategorized.`, entries land in `Uncategorized`. `Uncategorized`'s Delete button is disabled. Cancel after edits asks to discard. A save to a read-only path shows an error and keeps Configure open.
 
