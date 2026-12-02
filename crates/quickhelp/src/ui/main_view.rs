@@ -1,12 +1,12 @@
 //! Main view: search, category navigation, results, detail pane.
 
-use eframe::egui::{self, Color32, FontId, Key, RichText, Sense};
+use eframe::egui::{self, FontId, Key, Margin, RichText};
 
 use quickhelp_core::categories::{commands_in, count_commands};
 use quickhelp_core::{parse_query, ranked_groups, CommandDatabase, Query, SearchIndex};
 
 use crate::app::Action;
-use crate::ui::{detail, widgets};
+use crate::ui::{detail, theme, widgets};
 
 /// A row in the results list.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -296,79 +296,103 @@ pub fn show(
     }
 
     // status bar
-    egui::Panel::bottom("status_bar").show(ui, |ui| {
-        ui.horizontal(|ui| {
-            let status = status_text(db, state, settings_notice);
-            ui.label(status);
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                ui.label("Enter Copy   ↑↓ Browse   Alt+← Back   Ctrl+F Search   Esc Close");
+    egui::Panel::bottom("status_bar")
+        .frame(theme::bar_frame(ui.style()))
+        .show(ui, |ui| {
+            ui.horizontal(|ui| {
+                let status = status_text(db, state, settings_notice);
+                let status_color = if copied_feedback && state.status_override.is_some() {
+                    theme::SUCCESS_TEXT
+                } else if state.status_override.is_none()
+                    && state.search_text.trim().is_empty()
+                    && state.parsed_query.is_empty()
+                    && state.active_category.is_none()
+                    && settings_notice.is_some_and(|n| !n.trim().is_empty())
+                {
+                    theme::WARN_FG
+                } else {
+                    theme::TEXT_PRIMARY
+                };
+                ui.label(RichText::new(status).color(status_color));
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    ui.label(
+                        RichText::new(
+                            "Enter Copy   ↑↓ Browse   Alt+← Back   Ctrl+F Search   Esc Close",
+                        )
+                        .small()
+                        .color(theme::TEXT_SECONDARY),
+                    );
+                });
             });
         });
-    });
 
     // top area
-    egui::Panel::top("top_bar").show(ui, |ui| {
-        ui.add_space(4.0);
-        ui.horizontal(|ui| {
-            ui.heading("Quick Help Center");
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.button("Configure").clicked() {
-                    actions.push(Action::OpenConfigure);
-                }
+    egui::Panel::top("top_bar")
+        .frame(theme::bar_frame(ui.style()))
+        .show(ui, |ui| {
+            ui.add_space(2.0);
+            ui.horizontal(|ui| {
+                ui.heading(RichText::new("Quick Help Center").color(theme::TEXT_STRONG));
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if ui.button("Configure").clicked() {
+                        actions.push(Action::OpenConfigure);
+                    }
+                });
             });
+            ui.add_space(6.0);
+            let response = ui.add(
+                egui::TextEdit::singleline(&mut state.search_text)
+                    .hint_text("Search titles, tags, commands…  re:regex  tag:name")
+                    .desired_width(f32::INFINITY),
+            );
+            let response = response.on_hover_text(
+                "All words must match. Use \"quoted phrases\", re:pattern (or /pattern/i) for regex, and tag:name to filter by tag.",
+            );
+            if state.focus_search {
+                response.request_focus();
+                state.focus_search = false;
+            }
+            if response.changed() {
+                state.rebuild(db, index);
+            }
+            ui.add_space(2.0);
         });
-        ui.add_space(6.0);
-        let response = ui.add(
-            egui::TextEdit::singleline(&mut state.search_text)
-                .hint_text("Search titles, tags, commands…  re:regex  tag:name")
-                .desired_width(f32::INFINITY),
-        );
-        let response = response.on_hover_text(
-            "All words must match. Use \"quoted phrases\", re:pattern (or /pattern/i) for regex, and tag:name to filter by tag.",
-        );
-        if state.focus_search {
-            response.request_focus();
-            state.focus_search = false;
-        }
-        if response.changed() {
-            state.rebuild(db, index);
-        }
-        ui.add_space(4.0);
-    });
 
     // main content
     let selected_entry = state
         .selected_entry_index()
         .and_then(|i| db.commands.get(i));
 
-    egui::CentralPanel::default().show(ui, |ui| {
-        let total = ui.available_width();
-        let left_width = (total * 0.45).clamp(320.0, 460.0);
-        ui.horizontal_top(|ui| {
-            ui.allocate_ui_with_layout(
-                egui::vec2(left_width, ui.available_height()),
-                egui::Layout::top_down(egui::Align::Min),
-                |ui| {
-                    draw_results(ui, db, index, state);
-                },
-            );
-            ui.separator();
-            ui.allocate_ui_with_layout(
-                egui::vec2(ui.available_width(), ui.available_height()),
-                egui::Layout::top_down(egui::Align::Min),
-                |ui| {
-                    let detail_actions = detail::show(
-                        ui,
-                        selected_entry,
-                        &state.parsed_query,
-                        &state.search_text,
-                        copied_feedback,
-                    );
-                    actions.extend(detail_actions);
-                },
-            );
+    egui::CentralPanel::default()
+        .frame(theme::canvas_frame(ui.style()))
+        .show(ui, |ui| {
+            let total = ui.available_width();
+            let left_width = (total * 0.45).clamp(320.0, 460.0);
+            ui.horizontal_top(|ui| {
+                ui.allocate_ui_with_layout(
+                    egui::vec2(left_width, ui.available_height()),
+                    egui::Layout::top_down(egui::Align::Min),
+                    |ui| {
+                        draw_results(ui, db, index, state);
+                    },
+                );
+                ui.separator();
+                ui.allocate_ui_with_layout(
+                    egui::vec2(ui.available_width(), ui.available_height()),
+                    egui::Layout::top_down(egui::Align::Min),
+                    |ui| {
+                        let detail_actions = detail::show(
+                            ui,
+                            selected_entry,
+                            &state.parsed_query,
+                            &state.search_text,
+                            copied_feedback,
+                        );
+                        actions.extend(detail_actions);
+                    },
+                );
+            });
         });
-    });
 
     actions
 }
@@ -395,26 +419,38 @@ fn draw_results(
                     Row::CategoryHeader { name, count } => {
                         ui.add_space(4.0);
                         ui.horizontal(|ui| {
-                            ui.strong(&name);
+                            ui.label(RichText::new(&name).strong().color(theme::TEXT_STRONG));
                             ui.with_layout(
                                 egui::Layout::right_to_left(egui::Align::Center),
                                 |ui| {
-                                    ui.small(format!("{count}"));
+                                    widgets::count_pill(ui, &format!("{count}"), false);
                                 },
                             );
                         });
                         ui.separator();
                     }
                     Row::Category { name, count } => {
-                        let label =
-                            format!("{name}   {count} item{}", if count == 1 { "" } else { "s" });
-                        let resp = selectable_row(
+                        let count_label =
+                            format!("{count} item{}", if count == 1 { "" } else { "s" });
+                        let resp = widgets::interactive_row(
                             ui,
-                            row_idx,
-                            &label,
+                            ui.make_persistent_id(("selectable_row", row_idx)),
+                            Margin::symmetric(12, 9),
                             is_selected,
-                            None,
                             is_selected && scroll_to_selection,
+                            |ui| {
+                                ui.horizontal(|ui| {
+                                    ui.label(
+                                        RichText::new(&name).strong().color(theme::TEXT_STRONG),
+                                    );
+                                    ui.with_layout(
+                                        egui::Layout::right_to_left(egui::Align::Center),
+                                        |ui| {
+                                            widgets::count_pill(ui, &count_label, is_selected);
+                                        },
+                                    );
+                                });
+                            },
                         );
                         if resp.clicked() {
                             clicked = Some(row_idx);
@@ -422,13 +458,20 @@ fn draw_results(
                         }
                     }
                     Row::Back => {
-                        let resp = selectable_row(
+                        let text_color = if is_selected {
+                            theme::TEXT_STRONG
+                        } else {
+                            theme::TEXT_SECONDARY
+                        };
+                        let resp = widgets::interactive_row(
                             ui,
-                            row_idx,
-                            "‹ All categories",
+                            ui.make_persistent_id(("selectable_row", row_idx)),
+                            Margin::symmetric(12, 9),
                             is_selected,
-                            Some(Color32::GRAY),
                             is_selected && scroll_to_selection,
+                            |ui| {
+                                ui.label(RichText::new("‹ All categories").color(text_color));
+                            },
                         );
                         if resp.clicked() {
                             clicked = Some(row_idx);
@@ -444,10 +487,8 @@ fn draw_results(
                                 is_selected,
                                 &state.parsed_query,
                                 !state.search_text.trim().is_empty(),
+                                is_selected && scroll_to_selection,
                             );
-                            if is_selected && scroll_to_selection {
-                                resp.scroll_to_me(None);
-                            }
                             if resp.clicked() {
                                 clicked = Some(row_idx);
                             }
@@ -458,14 +499,20 @@ fn draw_results(
                         }
                     }
                     Row::Empty { query } => {
-                        ui.add_space(12.0);
-                        ui.label(
-                            RichText::new(format!("No commands found for '{query}'")).strong(),
-                        );
-                        ui.label(
-                            RichText::new("Press Esc to clear search, or browse categories.")
-                                .weak(),
-                        );
+                        ui.add_space(10.0);
+                        theme::card_frame(ui.style()).show(ui, |ui| {
+                            ui.set_width(ui.available_width());
+                            ui.label(
+                                RichText::new(format!("No commands found for '{query}'"))
+                                    .strong()
+                                    .color(theme::TEXT_STRONG),
+                            );
+                            ui.add_space(4.0);
+                            ui.label(
+                                RichText::new("Press Esc to clear search, or browse categories.")
+                                    .color(theme::TEXT_SECONDARY),
+                            );
+                        });
                     }
                 }
             }
@@ -493,42 +540,6 @@ fn draw_results(
         });
 }
 
-fn selectable_row(
-    ui: &mut egui::Ui,
-    row_idx: usize,
-    text: &str,
-    selected: bool,
-    color: Option<Color32>,
-    scroll_into_view: bool,
-) -> egui::Response {
-    let fill = if selected {
-        ui.visuals().selection.bg_fill
-    } else {
-        Color32::TRANSPARENT
-    };
-    let mut text = RichText::new(text);
-    if let Some(color) = color {
-        text = text.color(color);
-    }
-    let resp = egui::Frame::new()
-        .fill(fill)
-        .inner_margin(egui::Margin::symmetric(12, 9))
-        .show(ui, |ui| {
-            ui.set_width(ui.available_width());
-            ui.add(egui::Label::new(text));
-        })
-        .response;
-    let resp = ui.interact(
-        resp.rect,
-        ui.make_persistent_id(("selectable_row", row_idx)),
-        Sense::click(),
-    );
-    if scroll_into_view {
-        resp.scroll_to_me(None);
-    }
-    resp
-}
-
 fn entry_row(
     ui: &mut egui::Ui,
     row_idx: usize,
@@ -536,20 +547,23 @@ fn entry_row(
     selected: bool,
     query: &Query,
     searching: bool,
+    scroll_into_view: bool,
 ) -> egui::Response {
-    let fill = if selected {
-        ui.visuals().selection.bg_fill
+    let secondary_color = if selected {
+        theme::TEXT_SELECTED_SECONDARY
     } else {
-        Color32::TRANSPARENT
+        theme::TEXT_SECONDARY
     };
-    let frame = egui::Frame::new()
-        .fill(fill)
-        .inner_margin(egui::Margin::symmetric(12, 9))
-        .show(ui, |ui| {
-            ui.set_width(ui.available_width());
+    widgets::interactive_row(
+        ui,
+        ui.make_persistent_id(("entry_click", row_idx)),
+        Margin::symmetric(12, 9),
+        selected,
+        scroll_into_view,
+        |ui| {
             ui.vertical(|ui| {
                 ui.horizontal(|ui| {
-                    let title_color = ui.visuals().strong_text_color();
+                    let title_color = theme::TEXT_STRONG;
                     if searching && !query.is_empty() {
                         let job = widgets::highlighted_job(
                             &cmd.title,
@@ -560,51 +574,48 @@ fn entry_row(
                         );
                         ui.label(job);
                     } else {
-                        ui.strong(&cmd.title);
+                        ui.label(RichText::new(&cmd.title).strong().color(title_color));
                     }
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        ui.small(if cmd.kind.is_url() { "URL" } else { "CLI" });
+                        widgets::kind_badge(
+                            ui,
+                            cmd.kind.is_url(),
+                            if cmd.kind.is_url() { "URL" } else { "CLI" },
+                        );
                     });
                 });
                 let snippet = widgets::snippet(&cmd.command);
                 if !snippet.is_empty() {
-                    let color = ui.visuals().weak_text_color();
                     if searching && !query.is_empty() {
                         let job = widgets::highlighted_job(
                             &snippet,
                             query,
-                            color,
+                            secondary_color,
                             FontId::monospace(11.5),
                             true,
                         );
                         ui.label(job);
                     } else {
-                        ui.label(RichText::new(snippet).monospace().weak());
+                        ui.label(RichText::new(snippet).monospace().color(secondary_color));
                     }
                 }
                 if !cmd.description.is_empty() {
-                    let color = ui.visuals().weak_text_color();
                     if searching && !query.is_empty() {
                         let job = widgets::highlighted_job(
                             &cmd.description,
                             query,
-                            color,
+                            secondary_color,
                             FontId::proportional(12.0),
                             true,
                         );
                         ui.label(job);
                     } else {
-                        ui.label(RichText::new(&cmd.description).weak());
+                        ui.label(RichText::new(&cmd.description).color(secondary_color));
                     }
                 }
             });
-            ui.interact(
-                ui.min_rect(),
-                ui.make_persistent_id(("entry_click", row_idx)),
-                Sense::click(),
-            )
-        });
-    frame.inner
+        },
+    )
 }
 
 fn status_text(

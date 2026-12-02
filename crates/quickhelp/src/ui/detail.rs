@@ -1,10 +1,11 @@
 //! Detail pane for the selected entry.
 
-use eframe::egui;
+use eframe::egui::{self, RichText};
 
 use quickhelp_core::{Command, Query};
 
 use crate::app::Action;
+use crate::ui::{theme, widgets};
 
 /// Draws the detail pane. Returns actions.
 pub fn show(
@@ -24,69 +25,125 @@ pub fn show(
             ui.set_width(ui.available_width());
             match selected {
                 Some(cmd) => {
-                    ui.heading(&cmd.title);
+                    ui.heading(RichText::new(&cmd.title).color(theme::TEXT_STRONG));
                     ui.add_space(6.0);
                     ui.horizontal_wrapped(|ui| {
-                        ui.label(egui::RichText::new(&cmd.category).weak());
-                        ui.label(if cmd.kind.is_url() {
-                            "Web Link"
-                        } else {
-                            "CLI Command"
-                        });
+                        widgets::chip(ui, &cmd.category);
+                        widgets::kind_badge(
+                            ui,
+                            cmd.kind.is_url(),
+                            if cmd.kind.is_url() {
+                                "Web Link"
+                            } else {
+                                "CLI Command"
+                            },
+                        );
                         for kw in &cmd.keywords {
-                            ui.label(egui::RichText::new(format!("#{kw}")).small().weak());
+                            widgets::chip(ui, &format!("#{kw}"));
                         }
                     });
-                    ui.add_space(8.0);
+                    ui.add_space(10.0);
                     ui.horizontal_wrapped(|ui| {
                         let copy_enabled = !cmd.command.is_empty();
-                        let copy_label = if copied_feedback && copy_enabled {
-                            "Copied!"
+                        let copy_response = if copied_feedback && copy_enabled {
+                            widgets::success_button(ui, true, "Copied!")
                         } else {
-                            "Copy Command"
+                            widgets::accent_button(ui, copy_enabled, "Copy Command")
                         };
-                        if ui
-                            .add_enabled(copy_enabled, egui::Button::new(copy_label))
-                            .clicked()
-                        {
+                        if copy_response.clicked() {
                             actions.push(Action::CopySelected);
                         }
                         if cmd.kind.is_url() && ui.button("Open in Browser").clicked() {
                             actions.push(Action::OpenSelected);
                         }
                     });
-                    ui.add_space(10.0);
-                    ui.label(egui::RichText::new("Description").strong());
-                    ui.add(egui::Label::new(&cmd.description).wrap().selectable(true));
-                    ui.add_space(10.0);
-                    ui.label(egui::RichText::new("Command / Snippet").strong());
+                    ui.add_space(12.0);
+                    ui.label(RichText::new("Description").strong().color(theme::TEXT_STRONG));
+                    ui.add(
+                        egui::Label::new(RichText::new(&cmd.description).color(theme::TEXT_PRIMARY))
+                            .wrap()
+                            .selectable(true),
+                    );
+                    ui.add_space(12.0);
+                    ui.label(
+                        RichText::new("Command / Snippet")
+                            .strong()
+                            .color(theme::TEXT_STRONG),
+                    );
                     let mut cmd_text = cmd.command.clone();
                     ui.add(
                         egui::TextEdit::multiline(&mut cmd_text)
                             .font(egui::TextStyle::Monospace)
+                            .text_color(theme::TEXT_STRONG)
+                            .background_color(theme::SURFACE_CODE)
                             .desired_rows(4)
                             .desired_width(f32::INFINITY)
                             .interactive(false),
                     );
                     if !cmd.notes.trim().is_empty() {
-                        ui.add_space(10.0);
-                        egui::Frame::group(ui.style()).show(ui, |ui| {
-                            ui.label(egui::RichText::new("Notes & Tips").strong());
-                            ui.add(egui::Label::new(&cmd.notes).wrap().selectable(true));
+                        ui.add_space(12.0);
+                        theme::card_frame(ui.style()).show(ui, |ui| {
+                            ui.set_width(ui.available_width());
+                            ui.label(
+                                RichText::new("Notes & Tips")
+                                    .strong()
+                                    .color(theme::TEXT_STRONG),
+                            );
+                            ui.add_space(4.0);
+                            ui.add(
+                                egui::Label::new(
+                                    RichText::new(&cmd.notes).color(theme::TEXT_PRIMARY),
+                                )
+                                .wrap()
+                                .selectable(true),
+                            );
                         });
                     }
                 }
                 None => {
                     if searching {
-                        ui.heading("No matching commands");
-                        ui.add_space(8.0);
-                        ui.label("Try another keyword, tool name, or category.");
-                    } else {
-                        ui.heading("Quick Help Center");
+                        ui.heading(RichText::new("No matching commands").color(theme::TEXT_STRONG));
                         ui.add_space(8.0);
                         ui.label(
-                            "Browse categories on the left or search above to quickly copy commands, scripts, and tool reference links.\n\nKeyboard Shortcuts:\n • ↑ / ↓ : Navigate items in list\n • Enter : Copy selected command to clipboard\n • Alt + ← : Go back to the category list\n • Ctrl + F : Focus search bar\n • Esc : Clear search / Close window\n • Ctrl + , : Open Configure",
+                            RichText::new("Try another keyword, tool name, or category.")
+                                .color(theme::TEXT_SECONDARY),
                         );
+                    } else {
+                        ui.heading(RichText::new("Quick Help Center").color(theme::TEXT_STRONG));
+                        ui.add_space(8.0);
+                        ui.label(
+                            RichText::new(
+                                "Browse categories on the left or search above to quickly copy commands, scripts, and tool reference links.",
+                            )
+                            .color(theme::TEXT_PRIMARY),
+                        );
+                        ui.add_space(14.0);
+                        theme::card_frame(ui.style()).show(ui, |ui| {
+                            ui.set_width(ui.available_width());
+                            ui.label(
+                                RichText::new("Keyboard Shortcuts")
+                                    .strong()
+                                    .color(theme::TEXT_STRONG),
+                            );
+                            ui.add_space(8.0);
+                            egui::Grid::new("welcome_shortcuts")
+                                .num_columns(2)
+                                .spacing([12.0, 6.0])
+                                .show(ui, |ui| {
+                                    for (key, desc) in [
+                                        ("↑ / ↓", "Navigate items in list"),
+                                        ("Enter", "Copy selected command to clipboard"),
+                                        ("Alt + ←", "Go back to the category list"),
+                                        ("Ctrl + F", "Focus search bar"),
+                                        ("Esc", "Clear search / Close window"),
+                                        ("Ctrl + ,", "Open Configure"),
+                                    ] {
+                                        widgets::chip(ui, key);
+                                        ui.label(RichText::new(desc).color(theme::TEXT_PRIMARY));
+                                        ui.end_row();
+                                    }
+                                });
+                        });
                     }
                 }
             }
