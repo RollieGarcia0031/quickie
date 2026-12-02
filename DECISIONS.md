@@ -249,3 +249,20 @@ for the comparison build only.
   the required second operating system was not completed in this session. The
   T17 checklist is intentionally left unticked rather than treating spot checks
   as cross-platform sign-off.
+
+## Post-T17: Alt+← back navigation (2026-12-02)
+
+- **Alt+← (Option+← on macOS) leaves an open category**, mirroring the Back
+  row and browser/file-manager behavior. It is deliberately scoped to
+  **Category** mode (a category open and the search empty). In Overview there is
+  nothing to go back to, and in Search mode the key keeps its normal
+  word-jump meaning in the search field.
+- **The key is consumed only when it triggers the navigation**
+  (`InputState::consume_key(Modifiers::ALT, Key::ArrowLeft)`). egui's `TextEdit`
+  also treats Alt/Option+← as "move one word", so consuming it in Category mode
+  stops the search cursor from moving at the same time.
+- **No selection is restored in the overview.** SPEC 4.3 specifies no
+  auto-selection there, and this change does not alter that.
+- **Some Linux window managers grab Alt+←** before the app sees it (e.g. for
+  tiling or window movement). When that happens the shortcut is simply
+  unavailable; the Back row and Esc still work.

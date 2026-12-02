@@ -42,7 +42,7 @@ The app does not register a global hotkey itself. Configure your desktop environ
 - **Windows:** assign a shortcut key in the shortcut's **Properties**, or use PowerToys / AutoHotkey as described above.
 - **macOS:** use a keyboard shortcut assigned to a Shortcuts action or an Automator Quick Action.
 
-The popup is intended to appear on demand and close after use. Within the app, use Up/Down to browse, Enter to copy the selected command, `Ctrl+F` (or `Cmd+F` on macOS) to focus search, `Ctrl+,` / `Cmd+,` to open Configure, and Esc to close or go back.
+The popup is intended to appear on demand and close after use. Within the app, use Up/Down to browse, Enter to copy the selected command, `Alt+←` (Option+← on macOS) to go back from a category to the category list, `Ctrl+F` (or `Cmd+F` on macOS) to focus search, `Ctrl+,` / `Cmd+,` to open Configure, and Esc to close or go back.
 
 ## Data and settings
 

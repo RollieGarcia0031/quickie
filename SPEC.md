@@ -41,6 +41,7 @@ IDs are referenced by `TASKS.md`.
 | `Ctrl/Cmd+F` | Focus the search box (main view) |
 | `Ctrl/Cmd+,` | Open Configure |
 | `Up` / `Down` | Move the selection through selectable rows (headers are skipped). Focus stays in the search box |
+| `Alt+←` | In **Category** mode: go back to the all-categories overview (same as the Back row). Ignored in Overview and Search mode |
 | `Enter` | If a **category row** is selected: open it. If a **back row**: go back. If an **entry** is selected: if it is a URL entry with an empty command, open the link, otherwise copy the command |
 
 ### 2.3 Search
@@ -387,7 +388,7 @@ Row visuals:
 - Selected row uses the theme's selection color.
 
 Interactions:
-- Click a **Category** row: set `active_category`, clear the search text, rebuild. Click **Back**: clear `active_category`, rebuild. Click an **Entry**: select it.
+- Click a **Category** row: set `active_category`, clear the search text, rebuild. Click **Back**: clear `active_category`, rebuild. Click an **Entry**: select it. `Alt+←` in Category mode does the same as clicking **Back**.
 - Changing the search text always rebuilds the rows. Clearing the text returns to Category or Overview mode (per `active_category`).
 - After Save in Configure: `active_category = None`, search cleared, overview shown.
 - Do the navigation as a **deferred action applied once per frame** (collect `Action`s while drawing, apply after). Never mutate the row list while iterating it.
