@@ -33,6 +33,10 @@ pub struct MainViewState {
     pub parsed_query: Query,
     pub focus_search: bool,
     pub status_override: Option<String>,
+    /// Set when the selection changed in a way that should be brought into view
+    /// (keyboard navigation or a rebuilt list). Consumed by the next draw so the
+    /// results list stays freely scrollable while a row is selected.
+    pub scroll_selected_into_view: bool,
 }
 
 impl Default for MainViewState {
@@ -45,6 +49,7 @@ impl Default for MainViewState {
             parsed_query: parse_query(""),
             focus_search: true,
             status_override: None,
+            scroll_selected_into_view: false,
         }
     }
 }
@@ -113,6 +118,9 @@ impl MainViewState {
 
         // clear transient status on rebuild as SPEC 9.6 says message statuses stay until next rebuild
         self.status_override = None;
+        // A rebuilt list should start at its selection instead of keeping the
+        // previous list's scroll offset.
+        self.scroll_selected_into_view = true;
     }
 
     fn first_selectable(&self) -> Option<usize> {
@@ -160,6 +168,7 @@ impl MainViewState {
             }
         };
         self.selected = Some(selectable[next_pos]);
+        self.scroll_selected_into_view = true;
     }
 
     pub fn selected_entry_index(&self) -> Option<usize> {
@@ -346,6 +355,9 @@ fn draw_results(
     index: &SearchIndex,
     state: &mut MainViewState,
 ) {
+    // Only chase the selection when it actually moved; otherwise the list must
+    // stay freely scrollable while a row remains selected.
+    let scroll_to_selection = std::mem::take(&mut state.scroll_selected_into_view);
     egui::ScrollArea::vertical()
         .id_salt("results_list")
         .auto_shrink([false, false])
@@ -372,7 +384,14 @@ fn draw_results(
                     Row::Category { name, count } => {
                         let label =
                             format!("{name}   {count} item{}", if count == 1 { "" } else { "s" });
-                        let resp = selectable_row(ui, row_idx, &label, is_selected, None);
+                        let resp = selectable_row(
+                            ui,
+                            row_idx,
+                            &label,
+                            is_selected,
+                            None,
+                            is_selected && scroll_to_selection,
+                        );
                         if resp.clicked() {
                             clicked = Some(row_idx);
                             activate = Some(row_idx);
@@ -385,6 +404,7 @@ fn draw_results(
                             "‹ All categories",
                             is_selected,
                             Some(Color32::GRAY),
+                            is_selected && scroll_to_selection,
                         );
                         if resp.clicked() {
                             clicked = Some(row_idx);
@@ -401,8 +421,8 @@ fn draw_results(
                                 &state.parsed_query,
                                 !state.search_text.trim().is_empty(),
                             );
-                            if is_selected {
-                                resp.scroll_to_me(Some(egui::Align::Center));
+                            if is_selected && scroll_to_selection {
+                                resp.scroll_to_me(None);
                             }
                             if resp.clicked() {
                                 clicked = Some(row_idx);
@@ -456,6 +476,7 @@ fn selectable_row(
     text: &str,
     selected: bool,
     color: Option<Color32>,
+    scroll_into_view: bool,
 ) -> egui::Response {
     let fill = if selected {
         ui.visuals().selection.bg_fill
@@ -479,8 +500,8 @@ fn selectable_row(
         ui.make_persistent_id(("selectable_row", row_idx)),
         Sense::click(),
     );
-    if selected {
-        resp.scroll_to_me(Some(egui::Align::Center));
+    if scroll_into_view {
+        resp.scroll_to_me(None);
     }
     resp
 }
@@ -599,4 +620,43 @@ fn status_text(
         db.categories.len(),
         db.commands.len()
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use quickhelp_core::Command;
+
+    use super::*;
+
+    fn database(count: usize) -> CommandDatabase {
+        let commands = (0..count)
+            .map(|i| Command {
+                category: "Web".to_string(),
+                title: format!("Entry {i}"),
+                command: format!("echo {i}"),
+                ..Command::default()
+            })
+            .collect();
+        CommandDatabase {
+            categories: vec!["Web".to_string()],
+            commands,
+        }
+    }
+
+    #[test]
+    fn scrolling_is_only_requested_when_the_selection_changes() {
+        let db = database(5);
+        let index = SearchIndex::new(&db.commands);
+        let mut state = MainViewState::default();
+
+        state.rebuild(&db, &index);
+        // A fresh list asks for its selection to be brought into view once.
+        assert!(std::mem::take(&mut state.scroll_selected_into_view));
+        // A redraw that does not change the selection leaves the list alone.
+        assert!(!state.scroll_selected_into_view);
+
+        // Keyboard navigation is what re-requests the scroll.
+        state.move_selection(1);
+        assert!(state.scroll_selected_into_view);
+    }
 }
