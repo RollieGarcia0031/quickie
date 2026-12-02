@@ -41,6 +41,7 @@ IDs are referenced by `TASKS.md`.
 | `Ctrl/Cmd+F` | Focus the search box (main view) |
 | `Ctrl/Cmd+,` | Open Configure |
 | `Up` / `Down` | Move the selection through selectable rows (headers are skipped). Focus stays in the search box |
+| `Alt+←` | In **Category** mode: go back to the all-categories overview (same as the Back row). Ignored in Overview and Search mode |
 | `Enter` | If a **category row** is selected: open it. If a **back row**: go back. If an **entry** is selected: if it is a URL entry with an empty command, open the link, otherwise copy the command |
 
 ### 2.3 Search
@@ -387,7 +388,7 @@ Row visuals:
 - Selected row uses the theme's selection color.
 
 Interactions:
-- Click a **Category** row: set `active_category`, clear the search text, rebuild. Click **Back**: clear `active_category`, rebuild. Click an **Entry**: select it.
+- Click a **Category** row: set `active_category`, clear the search text, rebuild. Click **Back**: clear `active_category`, rebuild. Click an **Entry**: select it. `Alt+←` in Category mode does the same as clicking **Back**.
 - Changing the search text always rebuilds the rows. Clearing the text returns to Category or Overview mode (per `active_category`).
 - After Save in Configure: `active_category = None`, search cleared, overview shown.
 - Do the navigation as a **deferred action applied once per frame** (collect `Action`s while drawing, apply after). Never mutate the row list while iterating it.
@@ -408,11 +409,12 @@ Browse categories on the left or search above to quickly copy commands, scripts,
 Keyboard Shortcuts:
  • ↑ / ↓ : Navigate items in list
  • Enter : Copy selected command to clipboard
+ • Alt + ← : Go back to the category list
  • Ctrl + F : Focus search bar
  • Esc : Clear search / Close window
  • Ctrl + , : Open Configure
 ```
-(Use `Cmd` on macOS.) With no matches: title `No matching commands`, text `Try another keyword, tool name, or category.`
+(Use `Cmd` for `Ctrl` and `Option` for `Alt` on macOS.) With no matches: title `No matching commands`, text `Try another keyword, tool name, or category.`
 
 **Copy**: put `command` on the clipboard (see 11.2), set the button label to `Copied!` with a success style for 1.5 s (request a repaint after 1.5 s), and set the status text `Copied to clipboard`. Selecting another entry resets the button immediately.
 **Open**: see 11.3.
@@ -429,7 +431,7 @@ Keyboard Shortcuts:
 | Settings notice | any short message (e.g. settings file unreadable) |
 
 Message statuses (`Copied…`, `Saved…`) stay until the next rebuild of the list.
-Right-aligned hint: `Enter Copy   ↑↓ Browse   Ctrl+F Search   Esc Close` (`Cmd+F` on macOS).
+Right-aligned hint: `Enter Copy   ↑↓ Browse   Alt+← Back   Ctrl+F Search   Esc Close` (`Cmd+F` on macOS; `Option+←` on macOS).
 
 ### 9.7 Empty-search row
 Title `No commands found for '<query trimmed>'`, hint `Press Esc to clear search, or browse categories.`

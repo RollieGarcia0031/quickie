@@ -171,6 +171,22 @@ impl MainViewState {
         self.scroll_selected_into_view = true;
     }
 
+    /// True when the list is showing one category's entries.
+    pub fn in_category_mode(&self) -> bool {
+        self.active_category.is_some() && self.parsed_query.is_empty()
+    }
+
+    /// Leaves the open category and returns to the overview. Returns `false`
+    /// (leaving the state untouched) when not in Category mode.
+    pub fn go_back(&mut self, db: &CommandDatabase, index: &SearchIndex) -> bool {
+        if !self.in_category_mode() {
+            return false;
+        }
+        self.active_category = None;
+        self.rebuild(db, index);
+        true
+    }
+
     pub fn selected_entry_index(&self) -> Option<usize> {
         let sel = self.selected?;
         match self.rows.get(sel) {
@@ -202,6 +218,15 @@ pub fn show(
             i.modifiers.command && i.key_pressed(Key::Comma),
         )
     });
+
+    // Alt+Left (Option+Left on macOS) mirrors the Back row, like a browser.
+    // Consume the key only when it is used, so the search field keeps its
+    // normal word-jump behavior everywhere else.
+    let alt_left = state.in_category_mode()
+        && ui.input_mut(|i| i.consume_key(egui::Modifiers::ALT, Key::ArrowLeft));
+    if alt_left {
+        state.go_back(db, index);
+    }
 
     if ctrl_f {
         main_actions.push(MainAction::FocusSearch);
@@ -250,8 +275,7 @@ pub fn show(
                             state.rebuild(db, index);
                         }
                         Row::Back => {
-                            state.active_category = None;
-                            state.rebuild(db, index);
+                            state.go_back(db, index);
                         }
                         Row::Entry { index: entry_idx } => {
                             if let Some(cmd) = db.commands.get(entry_idx) {
@@ -277,7 +301,7 @@ pub fn show(
             let status = status_text(db, state, settings_notice);
             ui.label(status);
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                ui.label("Enter Copy   ↑↓ Browse   Ctrl+F Search   Esc Close");
+                ui.label("Enter Copy   ↑↓ Browse   Alt+← Back   Ctrl+F Search   Esc Close");
             });
         });
     });
@@ -458,8 +482,7 @@ fn draw_results(
                         state.rebuild(db, index);
                     }
                     Some(Row::Back) => {
-                        state.active_category = None;
-                        state.rebuild(db, index);
+                        state.go_back(db, index);
                     }
                     Some(Row::Entry { .. }) => {
                         // single click selects only; Enter/copy handled by keyboard/action
@@ -658,5 +681,49 @@ mod tests {
         // Keyboard navigation is what re-requests the scroll.
         state.move_selection(1);
         assert!(state.scroll_selected_into_view);
+    }
+
+    #[test]
+    fn go_back_returns_from_a_category_to_the_overview() {
+        let db = database(3);
+        let index = SearchIndex::new(&db.commands);
+        let mut state = MainViewState {
+            active_category: Some("Web".to_string()),
+            ..Default::default()
+        };
+        state.rebuild(&db, &index);
+
+        assert!(state.in_category_mode());
+        assert!(matches!(state.rows.first(), Some(Row::Back)));
+
+        assert!(state.go_back(&db, &index));
+        assert!(state.active_category.is_none());
+        assert!(!state.in_category_mode());
+        assert!(matches!(state.rows.first(), Some(Row::Category { .. })));
+        assert!(state.selected.is_none());
+    }
+
+    #[test]
+    fn go_back_is_a_no_op_outside_category_mode() {
+        let db = database(3);
+        let index = SearchIndex::new(&db.commands);
+        let mut state = MainViewState::default();
+        state.rebuild(&db, &index);
+        let overview_rows = state.rows.clone();
+
+        // Overview: there is nothing to go back to.
+        assert!(!state.go_back(&db, &index));
+        assert_eq!(state.rows, overview_rows);
+
+        // Search mode: ignored even when a category is still remembered.
+        state.active_category = Some("Web".to_string());
+        state.search_text = "Entry".to_string();
+        state.rebuild(&db, &index);
+        let search_rows = state.rows.clone();
+
+        assert!(!state.in_category_mode());
+        assert!(!state.go_back(&db, &index));
+        assert_eq!(state.rows, search_rows);
+        assert_eq!(state.active_category.as_deref(), Some("Web"));
     }
 }
