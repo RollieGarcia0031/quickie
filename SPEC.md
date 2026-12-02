@@ -409,11 +409,12 @@ Browse categories on the left or search above to quickly copy commands, scripts,
 Keyboard Shortcuts:
  • ↑ / ↓ : Navigate items in list
  • Enter : Copy selected command to clipboard
+ • Alt + ← : Go back to the category list
  • Ctrl + F : Focus search bar
  • Esc : Clear search / Close window
  • Ctrl + , : Open Configure
 ```
-(Use `Cmd` on macOS.) With no matches: title `No matching commands`, text `Try another keyword, tool name, or category.`
+(Use `Cmd` for `Ctrl` and `Option` for `Alt` on macOS.) With no matches: title `No matching commands`, text `Try another keyword, tool name, or category.`
 
 **Copy**: put `command` on the clipboard (see 11.2), set the button label to `Copied!` with a success style for 1.5 s (request a repaint after 1.5 s), and set the status text `Copied to clipboard`. Selecting another entry resets the button immediately.
 **Open**: see 11.3.
@@ -430,7 +431,7 @@ Keyboard Shortcuts:
 | Settings notice | any short message (e.g. settings file unreadable) |
 
 Message statuses (`Copied…`, `Saved…`) stay until the next rebuild of the list.
-Right-aligned hint: `Enter Copy   ↑↓ Browse   Ctrl+F Search   Esc Close` (`Cmd+F` on macOS).
+Right-aligned hint: `Enter Copy   ↑↓ Browse   Alt+← Back   Ctrl+F Search   Esc Close` (`Cmd+F` on macOS; `Option+←` on macOS).
 
 ### 9.7 Empty-search row
 Title `No commands found for '<query trimmed>'`, hint `Press Esc to clear search, or browse categories.`

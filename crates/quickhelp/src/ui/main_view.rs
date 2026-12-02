@@ -301,7 +301,7 @@ pub fn show(
             let status = status_text(db, state, settings_notice);
             ui.label(status);
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                ui.label("Enter Copy   ↑↓ Browse   Ctrl+F Search   Esc Close");
+                ui.label("Enter Copy   ↑↓ Browse   Alt+← Back   Ctrl+F Search   Esc Close");
             });
         });
     });

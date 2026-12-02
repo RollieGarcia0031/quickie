@@ -85,7 +85,7 @@ pub fn show(
                         ui.heading("Quick Help Center");
                         ui.add_space(8.0);
                         ui.label(
-                            "Browse categories on the left or search above to quickly copy commands, scripts, and tool reference links.\n\nKeyboard Shortcuts:\n • ↑ / ↓ : Navigate items in list\n • Enter : Copy selected command to clipboard\n • Ctrl + F : Focus search bar\n • Esc : Clear search / Close window\n • Ctrl + , : Open Configure",
+                            "Browse categories on the left or search above to quickly copy commands, scripts, and tool reference links.\n\nKeyboard Shortcuts:\n • ↑ / ↓ : Navigate items in list\n • Enter : Copy selected command to clipboard\n • Alt + ← : Go back to the category list\n • Ctrl + F : Focus search bar\n • Esc : Clear search / Close window\n • Ctrl + , : Open Configure",
                         );
                     }
                 }
