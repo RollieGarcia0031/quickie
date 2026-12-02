@@ -266,3 +266,16 @@ for the comparison build only.
 - **Some Linux window managers grab Alt+←** before the app sees it (e.g. for
   tiling or window movement). When that happens the shortcut is simply
   unavailable; the Back row and Esc still work.
+
+## Post-T17: Dark-first theme and higher-contrast palette (2026-12-02)
+
+- **Dark mode is the default regardless of OS theme.** `ui::theme::apply` sets
+  `egui::Theme::Dark` and applies a custom slate-charcoal dark palette instead
+  of falling back to `Visuals::light()` when `system_theme()` is `None` or
+  `Light` (superseding SPEC 11.1's OS-theme follow rule for now).
+- **Explicit secondary text color instead of `0.6` alpha.** egui's default
+  dark `weak_text_color` multiplied `gray(140)` by `0.6`, yielding low
+  contrast against dark backgrounds and selection fills. Explicit light-slate
+  colors (`TEXT_PRIMARY`, `TEXT_SECONDARY`, `TEXT_SELECTED_SECONDARY`) and
+  distinct surface layers keep list rows, search highlights, badges, and cards
+  legible.

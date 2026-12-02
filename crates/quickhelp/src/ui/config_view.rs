@@ -1,6 +1,6 @@
 //! Configure view: clone-based editing of categories, commands, and settings.
 
-use eframe::egui;
+use eframe::egui::{self, Margin, RichText};
 
 use quickhelp_core::categories::{
     add_category, commands_in, count_commands, delete_category, move_category,
@@ -10,7 +10,7 @@ use quickhelp_core::model::{DEFAULT_CATEGORY, DEFAULT_TITLE};
 use quickhelp_core::{commit_entry, Command, CommandDatabase, EntryDraft, Kind, Source};
 
 use crate::app::Action;
-use crate::ui::{settings_view, widgets};
+use crate::ui::{settings_view, theme, widgets};
 
 /// Which configure page is active.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -215,112 +215,132 @@ pub fn show(ui: &mut egui::Ui, state: &mut ConfigState) -> (Vec<Action>, Option<
         }
     }
 
-    egui::Panel::top("config_header").show(ui, |ui| {
-        ui.add_space(4.0);
-        ui.horizontal(|ui| {
-            let back_label = match &state.page {
-                Page::Categories => "‹ Back",
-                Page::Commands { .. } => "‹ Categories",
-                Page::Editor { .. } => "‹ Commands",
-                Page::Settings => "‹ Back",
-            };
-            if ui.button(back_label).clicked() {
-                match state.page.clone() {
-                    Page::Categories => {
-                        if state.is_dirty() {
-                            state.modal = Some(Modal::DiscardChanges);
-                        } else {
-                            config_action = Some(ConfigAction::Close);
+    egui::Panel::top("config_header")
+        .frame(theme::bar_frame(ui.style()))
+        .show(ui, |ui| {
+            ui.add_space(2.0);
+            ui.horizontal(|ui| {
+                let back_label = match &state.page {
+                    Page::Categories => "‹ Back",
+                    Page::Commands { .. } => "‹ Categories",
+                    Page::Editor { .. } => "‹ Commands",
+                    Page::Settings => "‹ Back",
+                };
+                if ui.button(back_label).clicked() {
+                    match state.page.clone() {
+                        Page::Categories => {
+                            if state.is_dirty() {
+                                state.modal = Some(Modal::DiscardChanges);
+                            } else {
+                                config_action = Some(ConfigAction::Close);
+                            }
+                        }
+                        Page::Editor { .. } => state.leave_editor(),
+                        Page::Commands { .. } | Page::Settings => {
+                            state.page = Page::Categories;
                         }
                     }
-                    Page::Editor { .. } => state.leave_editor(),
-                    Page::Commands { .. } | Page::Settings => {
-                        state.page = Page::Categories;
+                }
+                ui.separator();
+                match &state.page {
+                    Page::Categories => {
+                        ui.label(
+                            RichText::new("Categories")
+                                .strong()
+                                .color(theme::TEXT_STRONG),
+                        );
+                    }
+                    Page::Commands { category } => {
+                        ui.label(
+                            RichText::new(format!("Categories › Commands in {category}"))
+                                .strong()
+                                .color(theme::TEXT_STRONG),
+                        );
+                    }
+                    Page::Editor { .. } => {
+                        ui.label(
+                            RichText::new(format!(
+                                "Commands › Configure · {}",
+                                editor_title(state)
+                            ))
+                            .strong()
+                            .color(theme::TEXT_STRONG),
+                        );
+                    }
+                    Page::Settings => {
+                        ui.label(RichText::new("Settings").strong().color(theme::TEXT_STRONG));
                     }
                 }
-            }
-            ui.separator();
-            match &state.page {
-                Page::Categories => {
-                    ui.label("Categories");
-                }
-                Page::Commands { category } => {
-                    ui.label(format!("Categories › Commands in {category}"));
-                }
-                Page::Editor { .. } => {
-                    ui.label(format!("Commands › Configure · {}", editor_title(state)));
-                }
-                Page::Settings => {
-                    ui.label("Settings");
-                }
-            }
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.button("Settings").clicked() {
-                    state.commit_editor();
-                    state.page = Page::Settings;
-                }
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if ui.button("Settings").clicked() {
+                        state.commit_editor();
+                        state.page = Page::Settings;
+                    }
+                });
             });
+            ui.add_space(2.0);
         });
-        ui.add_space(4.0);
-    });
 
-    egui::Panel::bottom("config_footer").show(ui, |ui| {
-        ui.add_space(6.0);
-        ui.horizontal(|ui| {
-            if ui.button("Cancel").clicked() {
-                if state.is_dirty() {
-                    state.modal = Some(Modal::DiscardChanges);
-                } else {
-                    config_action = Some(ConfigAction::Close);
+    egui::Panel::bottom("config_footer")
+        .frame(theme::bar_frame(ui.style()))
+        .show(ui, |ui| {
+            ui.add_space(4.0);
+            ui.horizontal(|ui| {
+                if ui.button("Cancel").clicked() {
+                    if state.is_dirty() {
+                        state.modal = Some(Modal::DiscardChanges);
+                    } else {
+                        config_action = Some(ConfigAction::Close);
+                    }
                 }
-            }
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                let save_enabled = state.modal.is_none();
-                if ui
-                    .add_enabled(save_enabled, egui::Button::new("Save Changes"))
-                    .clicked()
-                {
-                    state.commit_editor();
-                    actions.push(Action::SaveConfig);
-                }
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    let save_enabled = state.modal.is_none();
+                    if widgets::accent_button(ui, save_enabled, "Save Changes").clicked() {
+                        state.commit_editor();
+                        actions.push(Action::SaveConfig);
+                    }
+                });
             });
+            ui.add_space(4.0);
         });
-        ui.add_space(6.0);
-    });
 
     if let Page::Commands { category } = state.page.clone() {
-        egui::Panel::bottom("config_cmd_controls").show(ui, |ui| {
-            show_command_controls(ui, state, &category);
-        });
+        egui::Panel::bottom("config_cmd_controls")
+            .frame(theme::bar_frame(ui.style()))
+            .show(ui, |ui| {
+                show_command_controls(ui, state, &category);
+            });
     }
 
     let page = state.page.clone();
-    egui::CentralPanel::default().show(ui, |ui| match page {
-        Page::Categories => show_categories(ui, state),
-        Page::Commands { category } => show_commands(ui, state, &category),
-        Page::Editor { category, index } => show_editor(ui, state, &category, index),
-        Page::Settings => actions.extend(
-            settings_view::show(ui, &mut state.settings)
-                .into_iter()
-                .map(|action| match action {
-                    settings_view::SettingsAction::Reload => Action::SettingsReload,
-                    settings_view::SettingsAction::Reveal => Action::SettingsReveal,
-                    settings_view::SettingsAction::ResetDefaultOverride => {
-                        Action::SettingsResetDefaultOverride
-                    }
-                    settings_view::SettingsAction::ChangePath {
-                        path,
-                        choice,
-                        reset_default,
-                    } => Action::SettingsChangePath {
-                        path,
-                        choice,
-                        reset_default,
-                        database: state.db.clone(),
-                    },
-                }),
-        ),
-    });
+    egui::CentralPanel::default()
+        .frame(theme::canvas_frame(ui.style()))
+        .show(ui, |ui| match page {
+            Page::Categories => show_categories(ui, state),
+            Page::Commands { category } => show_commands(ui, state, &category),
+            Page::Editor { category, index } => show_editor(ui, state, &category, index),
+            Page::Settings => actions.extend(
+                settings_view::show(ui, &mut state.settings)
+                    .into_iter()
+                    .map(|action| match action {
+                        settings_view::SettingsAction::Reload => Action::SettingsReload,
+                        settings_view::SettingsAction::Reveal => Action::SettingsReveal,
+                        settings_view::SettingsAction::ResetDefaultOverride => {
+                            Action::SettingsResetDefaultOverride
+                        }
+                        settings_view::SettingsAction::ChangePath {
+                            path,
+                            choice,
+                            reset_default,
+                        } => Action::SettingsChangePath {
+                            path,
+                            choice,
+                            reset_default,
+                            database: state.db.clone(),
+                        },
+                    }),
+            ),
+        });
 
     draw_modal(ui, state, &mut config_action);
 
@@ -328,11 +348,14 @@ pub fn show(ui: &mut egui::Ui, state: &mut ConfigState) -> (Vec<Action>, Option<
 }
 
 fn show_categories(ui: &mut egui::Ui, state: &mut ConfigState) {
-    ui.heading("Command Categories");
-    ui.label("Select a category to view and edit its commands, or add a new category.");
+    ui.heading(RichText::new("Command Categories").color(theme::TEXT_STRONG));
+    ui.label(
+        RichText::new("Select a category to view and edit its commands, or add a new category.")
+            .color(theme::TEXT_SECONDARY),
+    );
     ui.add_space(8.0);
 
-    if ui.button("+ Add Category").clicked() {
+    if widgets::accent_button(ui, true, "+ Add Category").clicked() {
         state.modal = Some(Modal::AddCategory {
             name: String::new(),
             error: None,
@@ -346,32 +369,35 @@ fn show_categories(ui: &mut egui::Ui, state: &mut ConfigState) {
     let mut delete_category_name = None;
     let selected_idx = state.selected_index();
 
-    egui::Panel::bottom("config_cat_controls").show(ui, |ui| {
-        ui.add_space(8.0);
-        ui.horizontal(|ui| {
-            let has_sel = state.selected_index().is_some();
-            let at_top = state.selected_index() == Some(0);
-            let at_bottom = state
-                .selected_index()
-                .is_some_and(|i| i + 1 == state.db.categories.len());
-            if ui
-                .add_enabled(has_sel && !at_top, egui::Button::new("Up"))
-                .clicked()
-            {
-                if let Some(name) = state.selected_category.clone() {
-                    move_up = Some(name);
+    egui::Panel::bottom("config_cat_controls")
+        .frame(theme::bar_frame(ui.style()))
+        .show(ui, |ui| {
+            ui.add_space(2.0);
+            ui.horizontal(|ui| {
+                let has_sel = state.selected_index().is_some();
+                let at_top = state.selected_index() == Some(0);
+                let at_bottom = state
+                    .selected_index()
+                    .is_some_and(|i| i + 1 == state.db.categories.len());
+                if ui
+                    .add_enabled(has_sel && !at_top, egui::Button::new("Up"))
+                    .clicked()
+                {
+                    if let Some(name) = state.selected_category.clone() {
+                        move_up = Some(name);
+                    }
                 }
-            }
-            if ui
-                .add_enabled(has_sel && !at_bottom, egui::Button::new("Down"))
-                .clicked()
-            {
-                if let Some(name) = state.selected_category.clone() {
-                    move_down = Some(name);
+                if ui
+                    .add_enabled(has_sel && !at_bottom, egui::Button::new("Down"))
+                    .clicked()
+                {
+                    if let Some(name) = state.selected_category.clone() {
+                        move_down = Some(name);
+                    }
                 }
-            }
+            });
+            ui.add_space(2.0);
         });
-    });
 
     egui::CentralPanel::default()
         .frame(egui::Frame::NONE)
@@ -386,55 +412,71 @@ fn show_categories(ui: &mut egui::Ui, state: &mut ConfigState) {
                         let is_selected = selected_idx == Some(idx);
                         let is_uncat = name.eq_ignore_ascii_case(DEFAULT_CATEGORY);
 
-                        let frame = egui::Frame::new()
-                            .fill(if is_selected {
-                                ui.visuals().selection.bg_fill
-                            } else {
-                                egui::Color32::TRANSPARENT
-                            })
-                            .inner_margin(egui::Margin::symmetric(10, 8));
-                        let resp = frame
-                            .show(ui, |ui| {
-                                ui.set_width(ui.available_width());
-                                ui.horizontal(|ui| {
-                                    let label = format!(
-                                        "{name}  ·  {count} command{}",
-                                        if count == 1 { "" } else { "s" }
-                                    );
-                                    let click_width = (ui.available_width() - 100.0).max(120.0);
-                                    let row_resp = ui.add_sized(
-                                        [click_width, 36.0],
-                                        egui::Button::new(egui::RichText::new(label).strong())
-                                            .selected(is_selected),
-                                    );
-                                    ui.with_layout(
-                                        egui::Layout::right_to_left(egui::Align::Center),
-                                        |ui| {
-                                            if ui
-                                                .add_enabled(!is_uncat, egui::Button::new("Delete"))
-                                                .clicked()
-                                            {
-                                                delete_category_name = Some(name.clone());
-                                            }
-                                            ui.label("›");
-                                        },
-                                    );
-                                    row_resp
-                                })
-                                .inner
-                            })
-                            .inner;
+                        ui.horizontal(|ui| {
+                            let click_width = (ui.available_width() - 88.0).max(160.0);
+                            let count_label =
+                                format!("{count} command{}", if count == 1 { "" } else { "s" });
+                            let resp = ui
+                                .allocate_ui_with_layout(
+                                    egui::vec2(click_width, 0.0),
+                                    egui::Layout::top_down(egui::Align::Min),
+                                    |ui| {
+                                        widgets::interactive_row(
+                                            ui,
+                                            ui.make_persistent_id(("config_cat_row", idx)),
+                                            Margin::symmetric(12, 9),
+                                            is_selected,
+                                            is_selected && state.scroll_selected_into_view,
+                                            |ui| {
+                                                ui.horizontal(|ui| {
+                                                    ui.label(
+                                                        RichText::new(&name)
+                                                            .strong()
+                                                            .color(theme::TEXT_STRONG),
+                                                    );
+                                                    ui.with_layout(
+                                                        egui::Layout::right_to_left(
+                                                            egui::Align::Center,
+                                                        ),
+                                                        |ui| {
+                                                            ui.label(RichText::new("›").color(
+                                                                if is_selected {
+                                                                    theme::TEXT_STRONG
+                                                                } else {
+                                                                    theme::TEXT_SECONDARY
+                                                                },
+                                                            ));
+                                                            widgets::count_pill(
+                                                                ui,
+                                                                &count_label,
+                                                                is_selected,
+                                                            );
+                                                        },
+                                                    );
+                                                });
+                                            },
+                                        )
+                                    },
+                                )
+                                .inner;
 
-                        if resp.clicked() {
-                            state.selected_category = Some(name.clone());
-                        }
-                        if resp.double_clicked() {
-                            state.selected_category = Some(name.clone());
-                            open_category = Some(name.clone());
-                        }
-                        if is_selected && state.scroll_selected_into_view {
-                            resp.scroll_to_me(Some(egui::Align::Center));
-                        }
+                            ui.with_layout(
+                                egui::Layout::right_to_left(egui::Align::Center),
+                                |ui| {
+                                    if widgets::danger_button(ui, !is_uncat, "Delete").clicked() {
+                                        delete_category_name = Some(name.clone());
+                                    }
+                                },
+                            );
+
+                            if resp.clicked() {
+                                state.selected_category = Some(name.clone());
+                            }
+                            if resp.double_clicked() {
+                                state.selected_category = Some(name.clone());
+                                open_category = Some(name.clone());
+                            }
+                        });
                     }
                 });
         });
@@ -483,12 +525,13 @@ fn editor_title(state: &ConfigState) -> String {
 fn show_commands(ui: &mut egui::Ui, state: &mut ConfigState, category: &str) {
     let count = count_commands(&state.db.commands, category);
     ui.horizontal(|ui| {
-        ui.heading(format!("Commands in {category}"));
+        ui.heading(RichText::new(format!("Commands in {category}")).color(theme::TEXT_STRONG));
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            ui.label(format!(
-                "{count} command{}",
-                if count == 1 { "" } else { "s" }
-            ));
+            widgets::count_pill(
+                ui,
+                &format!("{count} command{}", if count == 1 { "" } else { "s" }),
+                false,
+            );
         });
     });
     ui.add_space(8.0);
@@ -506,12 +549,19 @@ fn show_commands(ui: &mut egui::Ui, state: &mut ConfigState, category: &str) {
         .auto_shrink([false, false])
         .show(ui, |ui| {
             if visible.is_empty() {
-                egui::Frame::group(ui.style())
-                    .inner_margin(12)
-                    .show(ui, |ui| {
-                        ui.strong("No commands in this category yet");
-                        ui.label("Click '+ Add' below to create your first command.");
-                    });
+                theme::card_frame(ui.style()).show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    ui.label(
+                        RichText::new("No commands in this category yet")
+                            .strong()
+                            .color(theme::TEXT_STRONG),
+                    );
+                    ui.add_space(4.0);
+                    ui.label(
+                        RichText::new("Click '+ Add' below to create your first command.")
+                            .color(theme::TEXT_SECONDARY),
+                    );
+                });
                 return;
             }
 
@@ -520,41 +570,48 @@ fn show_commands(ui: &mut egui::Ui, state: &mut ConfigState, category: &str) {
                     continue;
                 };
                 let is_selected = selected_pos == Some(pos);
-                let fill = if is_selected {
-                    ui.visuals().selection.bg_fill
+                let secondary_color = if is_selected {
+                    theme::TEXT_SELECTED_SECONDARY
                 } else {
-                    egui::Color32::TRANSPARENT
+                    theme::TEXT_SECONDARY
                 };
-                let resp = egui::Frame::new()
-                    .fill(fill)
-                    .inner_margin(egui::Margin::symmetric(8, 6))
-                    .show(ui, |ui| {
-                        ui.set_width(ui.available_width());
+                let resp = widgets::interactive_row(
+                    ui,
+                    ui.make_persistent_id(("config_command_row", index)),
+                    Margin::symmetric(10, 8),
+                    is_selected,
+                    is_selected && state.scroll_selected_into_view,
+                    |ui| {
                         ui.vertical(|ui| {
                             ui.horizontal(|ui| {
-                                ui.strong(&command.title);
+                                ui.label(
+                                    RichText::new(&command.title)
+                                        .strong()
+                                        .color(theme::TEXT_STRONG),
+                                );
                                 ui.with_layout(
                                     egui::Layout::right_to_left(egui::Align::Center),
                                     |ui| {
-                                        ui.small(if command.kind.is_url() { "URL" } else { "CLI" });
+                                        widgets::kind_badge(
+                                            ui,
+                                            command.kind.is_url(),
+                                            if command.kind.is_url() { "URL" } else { "CLI" },
+                                        );
                                     },
                                 );
                             });
                             let snippet = widgets::first_line(&command.command);
                             if !snippet.is_empty() {
-                                ui.label(egui::RichText::new(snippet).monospace().weak());
+                                ui.label(RichText::new(snippet).monospace().color(secondary_color));
                             }
                             if !command.description.is_empty() {
-                                ui.label(egui::RichText::new(&command.description).weak());
+                                ui.label(
+                                    RichText::new(&command.description).color(secondary_color),
+                                );
                             }
                         });
-                        ui.interact(
-                            ui.min_rect(),
-                            ui.make_persistent_id(("config_command_row", index)),
-                            egui::Sense::click(),
-                        )
-                    })
-                    .inner;
+                    },
+                );
 
                 if resp.clicked() {
                     clicked_selection = Some(index);
@@ -562,9 +619,6 @@ fn show_commands(ui: &mut egui::Ui, state: &mut ConfigState, category: &str) {
                 if resp.double_clicked() {
                     clicked_selection = Some(index);
                     double_clicked = Some(index);
-                }
-                if is_selected && state.scroll_selected_into_view {
-                    resp.scroll_to_me(Some(egui::Align::Center));
                 }
             }
         });
@@ -591,9 +645,9 @@ fn show_command_controls(ui: &mut egui::Ui, state: &mut ConfigState, category: &
     let mut move_down = None;
     let mut delete = None;
 
-    ui.add_space(8.0);
+    ui.add_space(4.0);
     ui.horizontal(|ui| {
-        if ui.button("+ Add").clicked() {
+        if widgets::accent_button(ui, true, "+ Add").clicked() {
             add = true;
         }
         if ui
@@ -620,18 +674,19 @@ fn show_command_controls(ui: &mut egui::Ui, state: &mut ConfigState, category: &
         {
             move_down = selected_command;
         }
-        if ui
-            .add_enabled(selected_pos.is_some(), egui::Button::new("Delete"))
-            .clicked()
-        {
+        if widgets::danger_button(ui, selected_pos.is_some(), "Delete").clicked() {
             if let (Some(index), Some(pos)) = (selected_command, selected_pos) {
                 delete = Some((index, pos));
             }
         }
     });
     ui.add_space(4.0);
-    ui.label(egui::RichText::new("Tip: Double-click any command to configure its details.").weak());
-    ui.add_space(4.0);
+    ui.label(
+        RichText::new("Tip: Double-click any command to configure its details.")
+            .small()
+            .color(theme::TEXT_SECONDARY),
+    );
+    ui.add_space(2.0);
 
     if add {
         state.add_command(category);
@@ -695,102 +750,110 @@ fn show_editor(ui: &mut egui::Ui, state: &mut ConfigState, category: &str, index
         .id_salt("config_editor")
         .auto_shrink([false, false])
         .show(ui, |ui| {
-            egui::Frame::group(ui.style())
-                .inner_margin(10)
-                .show(ui, |ui| {
-                    ui.set_width(ui.available_width());
-                    ui.strong("General Information");
-                    ui.add_space(6.0);
+            theme::card_frame(ui.style()).show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                ui.label(
+                    RichText::new("General Information")
+                        .strong()
+                        .color(theme::TEXT_STRONG),
+                );
+                ui.add_space(6.0);
 
-                    ui.horizontal(|ui| {
-                        ui.label("Category:");
-                        ui.strong(category);
-                        ui.small("fixed");
-                    });
-                    ui.add_space(6.0);
-                    ui.horizontal(|ui| {
-                        ui.label("Type:");
-                        egui::ComboBox::from_id_salt("editor_kind")
-                            .selected_text(kind_label(editor.draft.kind))
-                            .show_ui(ui, |ui| {
-                                ui.selectable_value(
-                                    &mut editor.draft.kind,
-                                    Kind::Command,
-                                    "Shell Command",
-                                );
-                                ui.selectable_value(
-                                    &mut editor.draft.kind,
-                                    Kind::Url,
-                                    "Web Link (URL)",
-                                );
-                            });
-                    });
-                    ui.add_space(6.0);
+                ui.horizontal(|ui| {
+                    ui.label("Category:");
+                    ui.label(RichText::new(category).strong().color(theme::TEXT_STRONG));
+                    widgets::chip(ui, "fixed");
+                });
+                ui.add_space(6.0);
+                ui.horizontal(|ui| {
+                    ui.label("Type:");
+                    egui::ComboBox::from_id_salt("editor_kind")
+                        .selected_text(kind_label(editor.draft.kind))
+                        .show_ui(ui, |ui| {
+                            ui.selectable_value(
+                                &mut editor.draft.kind,
+                                Kind::Command,
+                                "Shell Command",
+                            );
+                            ui.selectable_value(
+                                &mut editor.draft.kind,
+                                Kind::Url,
+                                "Web Link (URL)",
+                            );
+                        });
+                });
+                ui.add_space(6.0);
 
-                    ui.label("Title");
-                    let mut title_output = egui::TextEdit::singleline(&mut editor.draft.title)
-                        .hint_text("e.g. Convert MP4 to GIF")
+                ui.label("Title");
+                let mut title_output = egui::TextEdit::singleline(&mut editor.draft.title)
+                    .hint_text("e.g. Convert MP4 to GIF")
+                    .desired_width(f32::INFINITY)
+                    .show(ui);
+                if editor.focus_title {
+                    let title_id = title_output.response.id;
+                    title_output.response.request_focus();
+                    title_output.state.cursor.set_char_range(Some(
+                        egui::text::CCursorRange::select_all_str(&editor.draft.title),
+                    ));
+                    title_output.state.store(ui.ctx(), title_id);
+                    editor.focus_title = false;
+                }
+                ui.add_space(6.0);
+
+                ui.label("Description");
+                ui.add(
+                    egui::TextEdit::multiline(&mut editor.draft.description)
                         .desired_width(f32::INFINITY)
-                        .show(ui);
-                    if editor.focus_title {
-                        let title_id = title_output.response.id;
-                        title_output.response.request_focus();
-                        title_output.state.cursor.set_char_range(Some(
-                            egui::text::CCursorRange::select_all_str(&editor.draft.title),
-                        ));
-                        title_output.state.store(ui.ctx(), title_id);
-                        editor.focus_title = false;
-                    }
-                    ui.add_space(6.0);
-
-                    ui.label("Description");
-                    ui.add(
-                        egui::TextEdit::multiline(&mut editor.draft.description)
-                            .desired_width(f32::INFINITY)
-                            .desired_rows(3),
-                    );
-                });
+                        .desired_rows(3),
+                );
+            });
 
             ui.add_space(8.0);
 
-            egui::Frame::group(ui.style())
-                .inner_margin(10)
-                .show(ui, |ui| {
-                    ui.set_width(ui.available_width());
-                    ui.strong("Command / Action");
-                    ui.add_space(6.0);
-                    ui.label("Command / URL");
-                    ui.add(
-                        egui::TextEdit::multiline(&mut editor.draft.command)
-                            .code_editor()
-                            .lock_focus(false)
-                            .desired_width(f32::INFINITY)
-                            .desired_rows(4),
-                    );
-                });
+            theme::card_frame(ui.style()).show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                ui.label(
+                    RichText::new("Command / Action")
+                        .strong()
+                        .color(theme::TEXT_STRONG),
+                );
+                ui.add_space(6.0);
+                ui.label("Command / URL");
+                ui.add(
+                    egui::TextEdit::multiline(&mut editor.draft.command)
+                        .code_editor()
+                        .text_color(theme::TEXT_STRONG)
+                        .background_color(theme::SURFACE_CODE)
+                        .lock_focus(false)
+                        .desired_width(f32::INFINITY)
+                        .desired_rows(4),
+                );
+            });
 
             ui.add_space(8.0);
 
-            egui::Frame::group(ui.style())
-                .inner_margin(10)
-                .show(ui, |ui| {
-                    ui.set_width(ui.available_width());
-                    ui.strong("Tags & Notes");
-                    ui.add_space(6.0);
-                    ui.label("Tags / Keywords");
-                    ui.add(
-                        egui::TextEdit::singleline(&mut editor.draft.keywords)
-                            .hint_text("comma separated")
-                            .desired_width(f32::INFINITY),
-                    );
-                    ui.add_space(6.0);
-                    ui.label("Notes");
-                    ui.add(
-                        egui::TextEdit::multiline(&mut editor.draft.notes)
-                            .desired_width(f32::INFINITY)
-                            .desired_rows(4),
-                    );
-                });
+            theme::card_frame(ui.style()).show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                ui.label(
+                    RichText::new("Tags & Notes")
+                        .strong()
+                        .color(theme::TEXT_STRONG),
+                );
+                ui.add_space(6.0);
+                ui.label("Tags / Keywords");
+                ui.add(
+                    egui::TextEdit::singleline(&mut editor.draft.keywords)
+                        .hint_text("comma separated")
+                        .desired_width(f32::INFINITY),
+                );
+                ui.add_space(6.0);
+                ui.label("Notes");
+                ui.add(
+                    egui::TextEdit::multiline(&mut editor.draft.notes)
+                        .desired_width(f32::INFINITY)
+                        .desired_rows(4),
+                );
+            });
         });
 }
 
@@ -826,7 +889,7 @@ fn draw_modal(
                     ui.colored_label(ui.visuals().error_fg_color, err);
                 }
                 ui.horizontal(|ui| {
-                    if ui.button("OK").clicked() {
+                    if widgets::accent_button(ui, true, "OK").clicked() {
                         ok = true;
                     }
                     if ui.button("Cancel").clicked() {
@@ -890,7 +953,7 @@ fn draw_modal(
                     if ui.button("Cancel").clicked() {
                         cancel = true;
                     }
-                    if ui.button("Delete").clicked() {
+                    if widgets::danger_button(ui, true, "Delete").clicked() {
                         confirm = true;
                     }
                 });
@@ -923,7 +986,7 @@ fn draw_modal(
                     if ui.button("Cancel").clicked() {
                         cancel = true;
                     }
-                    if ui.button("Delete").clicked() {
+                    if widgets::danger_button(ui, true, "Delete").clicked() {
                         confirm = true;
                     }
                 });
@@ -945,7 +1008,7 @@ fn draw_modal(
                     if ui.button("Cancel").clicked() {
                         cancel = true;
                     }
-                    if ui.button("Discard").clicked() {
+                    if widgets::danger_button(ui, true, "Discard").clicked() {
                         discard = true;
                     }
                 });

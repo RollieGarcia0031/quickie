@@ -491,26 +491,39 @@ impl App {
     fn show_adoption(&mut self, ui: &mut egui::Ui, legacy_path: &Path) {
         let mut use_existing = false;
         let mut start_fresh = false;
-        egui::CentralPanel::default().show(ui, |ui| {
-            ui.vertical_centered(|ui| {
-                ui.add_space(80.0);
-                ui.heading("Existing commands file found");
-                ui.add_space(12.0);
-                ui.label(format!(
-                    "A commands.json file was found at:\n{}",
-                    legacy_path.display()
-                ));
-                ui.add_space(20.0);
-                ui.horizontal(|ui| {
-                    if ui.button("Use the existing file").clicked() {
-                        use_existing = true;
-                    }
-                    if ui.button("Start fresh").clicked() {
-                        start_fresh = true;
-                    }
+        egui::CentralPanel::default()
+            .frame(crate::ui::theme::canvas_frame(ui.style()))
+            .show(ui, |ui| {
+                ui.vertical_centered(|ui| {
+                    ui.add_space(70.0);
+                    ui.set_max_width(620.0);
+                    crate::ui::theme::card_frame(ui.style()).show(ui, |ui| {
+                        ui.heading(
+                            egui::RichText::new("Existing commands file found")
+                                .color(crate::ui::theme::TEXT_STRONG),
+                        );
+                        ui.add_space(10.0);
+                        ui.label(
+                            egui::RichText::new(format!(
+                                "A commands.json file was found at:\n{}",
+                                legacy_path.display()
+                            ))
+                            .color(crate::ui::theme::TEXT_PRIMARY),
+                        );
+                        ui.add_space(18.0);
+                        ui.horizontal(|ui| {
+                            if crate::ui::widgets::accent_button(ui, true, "Use the existing file")
+                                .clicked()
+                            {
+                                use_existing = true;
+                            }
+                            if ui.button("Start fresh").clicked() {
+                                start_fresh = true;
+                            }
+                        });
+                    });
                 });
             });
-        });
         if use_existing {
             self.pending_actions
                 .push(Action::AdoptionUseExisting(legacy_path.to_path_buf()));

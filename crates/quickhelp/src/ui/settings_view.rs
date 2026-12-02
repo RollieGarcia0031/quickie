@@ -2,8 +2,10 @@
 
 use std::path::PathBuf;
 
-use eframe::egui;
+use eframe::egui::{self, RichText};
 use quickhelp_core::Source;
+
+use crate::ui::{theme, widgets};
 
 /// The user's choice for a commands-file path transition.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -102,29 +104,46 @@ impl SettingsViewState {
 /// Draws the Settings page and returns requested application operations.
 pub fn show(ui: &mut egui::Ui, state: &mut SettingsViewState) -> Vec<SettingsAction> {
     let mut actions = Vec::new();
-    ui.heading("Database Location");
+    ui.heading(RichText::new("Database Location").color(theme::TEXT_STRONG));
     ui.add_space(8.0);
 
-    egui::Grid::new("settings_path_details")
-        .num_columns(2)
-        .spacing([12.0, 8.0])
-        .show(ui, |ui| {
-            ui.strong("Current file");
-            ui.add(egui::Label::new(state.path.display().to_string()).wrap());
-            ui.end_row();
+    theme::card_frame(ui.style()).show(ui, |ui| {
+        ui.set_width(ui.available_width());
+        egui::Grid::new("settings_path_details")
+            .num_columns(2)
+            .spacing([14.0, 8.0])
+            .show(ui, |ui| {
+                ui.label(
+                    RichText::new("Current file")
+                        .strong()
+                        .color(theme::TEXT_STRONG),
+                );
+                ui.add(
+                    egui::Label::new(
+                        RichText::new(state.path.display().to_string()).color(theme::TEXT_PRIMARY),
+                    )
+                    .wrap(),
+                );
+                ui.end_row();
 
-            ui.strong("Source");
-            ui.label(state.source.label());
-            ui.end_row();
+                ui.label(RichText::new("Source").strong().color(theme::TEXT_STRONG));
+                ui.label(RichText::new(state.source.label()).color(theme::TEXT_PRIMARY));
+                ui.end_row();
 
-            ui.strong("File status");
-            ui.label(if state.path.is_file() {
-                "File exists"
-            } else {
-                "File does not exist"
+                ui.label(
+                    RichText::new("File status")
+                        .strong()
+                        .color(theme::TEXT_STRONG),
+                );
+                let (status_text, status_color) = if state.path.is_file() {
+                    ("File exists", theme::BADGE_CLI_TEXT)
+                } else {
+                    ("File does not exist", theme::WARN_FG)
+                };
+                ui.label(RichText::new(status_text).color(status_color));
+                ui.end_row();
             });
-            ui.end_row();
-        });
+    });
 
     ui.add_space(12.0);
     if state.env_override {
@@ -215,7 +234,7 @@ fn draw_dialog(
                 path.display()
             ));
             ui.horizontal(|ui| {
-                if ui.button("Move").clicked() {
+                if widgets::accent_button(ui, true, "Move").clicked() {
                     choice = Some(PathChoice::Move);
                 }
                 if ui.button("Copy").clicked() {
@@ -237,10 +256,11 @@ fn draw_dialog(
             ui.heading("That file already exists");
             ui.label(format!("{}", path.display()));
             ui.horizontal(|ui| {
-                if ui.button("Use that file").clicked() {
+                if widgets::accent_button(ui, true, "Use that file").clicked() {
                     choice = Some(PathChoice::UseExisting);
                 }
-                if ui.button("Overwrite it with the current data").clicked() {
+                if widgets::danger_button(ui, true, "Overwrite it with the current data").clicked()
+                {
                     choice = Some(PathChoice::Overwrite);
                 }
                 if ui.button("Cancel").clicked() {
