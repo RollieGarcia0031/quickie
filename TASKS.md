@@ -169,3 +169,11 @@ Use `QUICK_HELP_DATA=/tmp/qh-test.json` with a copy of `golden/sample_commands.j
 - [ ] Linux: clipboard text survives closing the window
 - [ ] `first_frame_ms` recorded in `DECISIONS.md` for each OS tested
 - [ ] `cargo fmt --check`, `clippy -D warnings`, `cargo test --workspace` all green in CI on three OSes
+
+### [x] T18. Category selection persistence (user request)
+**Do** Keep the category just left selected when returning to the overview (Back row and `Alt+←`). Add an opt-in Settings-page checkbox (`remember_last_category`, default off) that stores the last opened category in `settings.json` and restores it as the selected overview row on the next launch.
+
+**Accept**
+- Clicking Back or pressing `Alt+←` from a category highlights that category row; `Enter` reopens it.
+- With the setting on, reopening the app selects the last opened category; with it off, the overview starts unselected.
+- Default `settings.json` output is unchanged; the new keys are omitted while unset.

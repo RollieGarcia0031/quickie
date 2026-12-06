@@ -58,6 +58,8 @@ The default database contains a category registry and a list of command objects.
 
 Use **Configure → Settings → Choose location…** to select a different database file, **Reveal in file manager** to open its containing folder, or **Reset to default** to return to the platform path. When changing locations, the app asks whether to move or copy the current data, start empty, use an existing file, or explicitly overwrite an existing file.
 
+Going back from a category always keeps that category selected on the overview. The Settings page also has a **Remember the last viewed category between launches** checkbox (off by default); when enabled, the category you last opened is selected again the next time Quick Help starts. The choice and the category name are stored as `remember_last_category` and `last_category` in `settings.json`.
+
 For scripts and testing, `QUICK_HELP_DATA` overrides the database location and `QUICK_HELP_LOCK` overrides the single-instance lock path. For example:
 
 ```sh

@@ -20,6 +20,10 @@ pub struct Settings {
     pub version: u64,
     /// Configured database path, verbatim (not expanded).
     pub commands_path: Option<String>,
+    /// Whether the last viewed category should be selected again on launch.
+    pub remember_last_category: bool,
+    /// The registry spelling of the last category opened, when remembering.
+    pub last_category: Option<String>,
     /// Keys this version does not know about, kept in input order.
     pub extra: Map<String, Value>,
 }
@@ -29,6 +33,8 @@ impl Default for Settings {
         Self {
             version: SETTINGS_VERSION,
             commands_path: None,
+            remember_last_category: false,
+            last_category: None,
             extra: Map::new(),
         }
     }
@@ -74,7 +80,9 @@ impl Settings {
     /// Writes the settings atomically, preserving unknown keys.
     ///
     /// The output always starts with `version` and `commands_path` (as `null`
-    /// when unset), followed by the preserved extra keys in their stored order.
+    /// when unset). `remember_last_category` and `last_category` are written
+    /// only when set, followed by the preserved extra keys in their stored
+    /// order.
     pub fn save(&self, path: &Path) -> Result<(), SettingsError> {
         let mut root = Map::new();
         root.insert("version".to_string(), Value::from(self.version));
@@ -85,8 +93,20 @@ impl Settings {
                 None => Value::Null,
             },
         );
+        if self.remember_last_category {
+            root.insert("remember_last_category".to_string(), Value::Bool(true));
+        }
+        if let Some(category) = &self.last_category {
+            root.insert("last_category".to_string(), Value::String(category.clone()));
+        }
         for (key, value) in &self.extra {
-            root.entry(key.clone()).or_insert_with(|| value.clone());
+            if matches!(
+                key.as_str(),
+                "version" | "commands_path" | "remember_last_category" | "last_category"
+            ) {
+                continue;
+            }
+            root.insert(key.clone(), value.clone());
         }
 
         let mut text = serde_json::to_string_pretty(&Value::Object(root)).map_err(|source| {
@@ -219,9 +239,25 @@ fn parse(text: &str) -> Result<Settings, String> {
         Some(_) => return Err("\"commands_path\" must be a string or null".to_string()),
     };
 
+    let remember_last_category = match object.get("remember_last_category") {
+        None | Some(Value::Null) => false,
+        Some(Value::Bool(value)) => *value,
+        Some(_) => return Err("\"remember_last_category\" must be a boolean".to_string()),
+    };
+
+    let last_category = match object.get("last_category") {
+        None | Some(Value::Null) => None,
+        Some(Value::String(value)) if value.trim().is_empty() => None,
+        Some(Value::String(value)) => Some(value.clone()),
+        Some(_) => return Err("\"last_category\" must be a string or null".to_string()),
+    };
+
     let mut extra = Map::new();
     for (key, value) in object {
-        if key == "version" || key == "commands_path" {
+        if matches!(
+            key.as_str(),
+            "version" | "commands_path" | "remember_last_category" | "last_category"
+        ) {
             continue;
         }
         extra.insert(key, value);
@@ -230,6 +266,8 @@ fn parse(text: &str) -> Result<Settings, String> {
     Ok(Settings {
         version,
         commands_path,
+        remember_last_category,
+        last_category,
         extra,
     })
 }

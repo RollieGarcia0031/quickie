@@ -23,6 +23,7 @@ pub enum SettingsAction {
     Reload,
     Reveal,
     ResetDefaultOverride,
+    SetRememberLastCategory(bool),
     ChangePath {
         path: PathBuf,
         choice: PathChoice,
@@ -43,6 +44,7 @@ pub struct SettingsViewState {
     default_path: PathBuf,
     source: Source,
     env_override: bool,
+    remember_last_category: bool,
     dialog: Option<(PathBuf, DialogKind, bool)>,
     error: Option<String>,
 }
@@ -61,9 +63,21 @@ impl SettingsViewState {
             default_path,
             source,
             env_override,
+            remember_last_category: false,
             dialog: None,
             error: notice,
         }
+    }
+
+    /// Updates the cross-launch remembering checkbox without touching disk.
+    pub fn set_remember_last_category(&mut self, enabled: bool) {
+        self.remember_last_category = enabled;
+    }
+
+    /// Whether cross-launch category remembering is currently checked.
+    #[cfg(test)]
+    pub(crate) fn remember_last_category(&self) -> bool {
+        self.remember_last_category
     }
 
     /// Shows an operation error without leaving the Settings page.
@@ -185,6 +199,33 @@ pub fn show(ui: &mut egui::Ui, state: &mut SettingsViewState) -> Vec<SettingsAct
                 actions.push(SettingsAction::Reload);
             }
         });
+    });
+
+    ui.add_space(18.0);
+    ui.heading(RichText::new("Startup").color(theme::TEXT_STRONG));
+    ui.add_space(8.0);
+    theme::card_frame(ui.style()).show(ui, |ui| {
+        ui.set_width(ui.available_width());
+        let mut remember = state.remember_last_category;
+        if ui
+            .checkbox(
+                &mut remember,
+                "Remember the last viewed category between launches",
+            )
+            .changed()
+        {
+            state.remember_last_category = remember;
+            actions.push(SettingsAction::SetRememberLastCategory(remember));
+        }
+        ui.add_space(4.0);
+        ui.label(
+            RichText::new(
+                "Within a session, going back from a category always keeps it selected. \
+                 Turn this on to select that category when Quick Help starts again.",
+            )
+            .small()
+            .color(theme::TEXT_SECONDARY),
+        );
     });
 
     draw_dialog(ui, state, &mut actions);
@@ -315,6 +356,23 @@ mod tests {
         fn drop(&mut self) {
             let _ = std::fs::remove_dir_all(&self.0);
         }
+    }
+
+    #[test]
+    fn remember_flag_defaults_off_and_can_be_updated() {
+        let mut state = SettingsViewState::new(
+            PathBuf::from("current.json"),
+            PathBuf::from("default.json"),
+            Source::Default,
+            false,
+            None,
+        );
+
+        assert!(!state.remember_last_category());
+        state.set_remember_last_category(true);
+        assert!(state.remember_last_category());
+        state.set_remember_last_category(false);
+        assert!(!state.remember_last_category());
     }
 
     #[test]

@@ -20,11 +20,13 @@ pub enum Action {
     CopyCommand(usize),
     CopySelected,
     OpenSelected,
+    CategoryOpened(String),
     OpenConfigure,
     SaveConfig,
     SettingsReload,
     SettingsReveal,
     SettingsResetDefaultOverride,
+    SettingsRememberLastCategory(bool),
     SettingsChangePath {
         path: PathBuf,
         choice: settings_view::PathChoice,
@@ -38,6 +40,44 @@ pub struct AppPaths {
     pub settings: PathBuf,
     pub default_data: PathBuf,
     pub data: PathBuf,
+}
+
+/// Builds a fresh overview without restoring the remembered category.
+/// Used after Configure saves/closes so the overview starts unselected.
+fn fresh_overview_state(
+    db: &CommandDatabase,
+    index: &SearchIndex,
+    status: Option<String>,
+) -> main_view::MainViewState {
+    let mut state = main_view::MainViewState::default();
+    state.rebuild(db, index);
+    state.status_override = status;
+    state
+}
+
+/// Builds a fresh overview, restoring the remembered category when enabled.
+/// Used on launch and when the database is reloaded externally.
+fn fresh_main_state(
+    db: &CommandDatabase,
+    index: &SearchIndex,
+    settings: &Settings,
+    status: Option<String>,
+) -> main_view::MainViewState {
+    let mut state = main_view::MainViewState::default();
+    state.rebuild(db, index);
+    if settings.remember_last_category {
+        if let Some(name) = settings.last_category.as_deref() {
+            if let Some(actual) = db
+                .categories
+                .iter()
+                .find(|category| category.eq_ignore_ascii_case(name))
+            {
+                state.select_overview_category(actual);
+            }
+        }
+    }
+    state.status_override = status;
+    state
 }
 
 /// Startup/load mode.
@@ -73,6 +113,9 @@ pub struct App {
     copied_at: Option<Instant>,
     copied_text: Option<String>,
     pending_actions: Vec<Action>,
+    /// Pending last_category that hasn't been persisted yet.
+    /// Used to track retry state when settings save fails.
+    pending_last_category: Option<String>,
 }
 
 impl App {
@@ -111,6 +154,7 @@ impl App {
             copied_at: None,
             copied_text: None,
             pending_actions: Vec::new(),
+            pending_last_category: None,
         };
 
         if let Some(legacy_path) = adoption_legacy {
@@ -131,9 +175,12 @@ impl App {
             Ok(db) => {
                 self.search_index = SearchIndex::new(&db.commands);
                 self.db = db;
-                let mut state = main_view::MainViewState::default();
-                state.rebuild(&self.db, &self.search_index);
-                self.mode = Mode::Main(state);
+                self.mode = Mode::Main(fresh_main_state(
+                    &self.db,
+                    &self.search_index,
+                    &self.settings,
+                    None,
+                ));
             }
             Err(err) => {
                 self.mode = Mode::Error {
@@ -224,14 +271,18 @@ impl App {
                     }
                 }
             }
+            Action::CategoryOpened(name) => {
+                self.remember_opened_category(name);
+            }
             Action::OpenConfigure => {
-                let settings = settings_view::SettingsViewState::new(
+                let mut settings = settings_view::SettingsViewState::new(
                     self.data_path.clone(),
                     self.default_data_path.clone(),
                     self.data_source,
                     self.env_data_override,
                     self.settings_notice.clone(),
                 );
+                settings.set_remember_last_category(self.settings.remember_last_category);
                 self.mode = Mode::Config(Box::new(config_view::ConfigState::with_settings(
                     self.db.clone(),
                     settings,
@@ -242,6 +293,9 @@ impl App {
             }
             Action::SettingsReload => self.reload_settings_data(),
             Action::SettingsResetDefaultOverride => self.reset_default_override(),
+            Action::SettingsRememberLastCategory(enabled) => {
+                self.set_remember_last_category(enabled);
+            }
             Action::SettingsReveal => {
                 if let Some(parent) = self.data_path.parent() {
                     let _ = open::that_detached(parent);
@@ -268,9 +322,12 @@ impl App {
                     Ok(db) => {
                         self.search_index = SearchIndex::new(&db.commands);
                         self.db = db;
-                        let mut state = main_view::MainViewState::default();
-                        state.rebuild(&self.db, &self.search_index);
-                        self.mode = Mode::Main(state);
+                        self.mode = Mode::Main(fresh_main_state(
+                            &self.db,
+                            &self.search_index,
+                            &self.settings,
+                            None,
+                        ));
                     }
                     Err(err) => {
                         self.mode = Mode::Error {
@@ -357,10 +414,12 @@ impl App {
             Ok(()) => {
                 self.search_index = SearchIndex::new(&db.commands);
                 self.db = db;
-                let mut main = main_view::MainViewState::default();
-                main.rebuild(&self.db, &self.search_index);
-                main.status_override = Some("Saved changes".to_string());
-                self.mode = Mode::Main(main);
+                self.clear_stale_last_category();
+                self.mode = Mode::Main(fresh_overview_state(
+                    &self.db,
+                    &self.search_index,
+                    Some("Saved changes".to_string()),
+                ));
             }
             Err(err) => {
                 state.set_save_error(err.to_string());
@@ -475,16 +534,126 @@ impl App {
         self.store = next_store;
         self.db = next_database;
         self.search_index = SearchIndex::new(&self.db.commands);
-        let mut main = main_view::MainViewState::default();
-        main.rebuild(&self.db, &self.search_index);
-        main.status_override =
-            move_notice.or_else(|| Some("Database location updated".to_string()));
-        self.mode = Mode::Main(main);
+        let status = move_notice.or_else(|| Some("Database location updated".to_string()));
+        self.mode = Mode::Main(fresh_main_state(
+            &self.db,
+            &self.search_index,
+            &self.settings,
+            status,
+        ));
     }
 
     fn set_settings_error(&mut self, message: String) {
         if let Mode::Config(state) = &mut self.mode {
             state.set_settings_error(message);
+        }
+    }
+
+    /// Stores the category the user just opened, when cross-launch remembering
+    /// is enabled. The write is skipped only when the category is already
+    /// persisted. Failed writes remain retryable via pending_last_category.
+    fn remember_opened_category(&mut self, name: String) {
+        if !self.settings.remember_last_category {
+            return;
+        }
+        // Only skip if the category is already confirmed persisted (no pending).
+        if self.pending_last_category.is_none()
+            && self.settings.last_category.as_deref() == Some(name.as_str())
+        {
+            return;
+        }
+        let mut next = self.settings.clone();
+        next.last_category = Some(name.clone());
+        match next.save(&self.settings_path) {
+            Ok(()) => {
+                self.settings = next;
+                self.pending_last_category = None;
+                self.settings_notice = None;
+            }
+            Err(err) => {
+                self.pending_last_category = Some(name);
+                self.settings_notice = Some(err.to_string());
+            }
+        }
+    }
+
+    /// Enables or disables cross-launch category remembering. Disabling also
+    /// forgets the stored category.
+    fn set_remember_last_category(&mut self, enabled: bool) {
+        if self.settings.remember_last_category == enabled
+            && (enabled || self.settings.last_category.is_none())
+        {
+            return;
+        }
+        let mut next = self.settings.clone();
+        next.remember_last_category = enabled;
+        if !enabled {
+            next.last_category = None;
+        }
+        match next.save(&self.settings_path) {
+            Ok(()) => {
+                self.settings = next;
+                self.settings_notice = None;
+            }
+            Err(err) => {
+                self.set_settings_error(err.to_string());
+                if let Mode::Config(state) = &mut self.mode {
+                    state.set_settings_remember(self.settings.remember_last_category);
+                }
+            }
+        }
+    }
+
+    /// Drops a remembered category that no longer exists after Configure saved.
+    /// Checks both pending and persisted categories independently.
+    /// On failure, the stale category remains tracked for retry.
+    fn clear_stale_last_category(&mut self) {
+        if !self.settings.remember_last_category {
+            return;
+        }
+        let mut stale_name = None;
+
+        // Check pending category independently
+        if let Some(pending) = self.pending_last_category.as_deref() {
+            if !self
+                .db
+                .categories
+                .iter()
+                .any(|category| category.eq_ignore_ascii_case(pending))
+            {
+                stale_name = Some(pending.to_string());
+            }
+        }
+
+        // Check persisted category independently (even if pending exists)
+        if stale_name.is_none() {
+            if let Some(persisted) = self.settings.last_category.as_deref() {
+                if !self
+                    .db
+                    .categories
+                    .iter()
+                    .any(|category| category.eq_ignore_ascii_case(persisted))
+                {
+                    stale_name = Some(persisted.to_string());
+                }
+            }
+        }
+
+        let Some(name) = stale_name else {
+            return;
+        };
+        let mut next = self.settings.clone();
+        next.last_category = None;
+        match next.save(&self.settings_path) {
+            Ok(()) => {
+                self.settings = next;
+                self.pending_last_category = None;
+                self.settings_notice = None;
+            }
+            Err(err) => {
+                self.pending_last_category = Some(name);
+                self.settings_notice = Some(err.to_string());
+            }
         }
     }
 
@@ -605,8 +774,7 @@ impl eframe::App for App {
                 if let Some(result) = cfg_result {
                     match result {
                         config_view::ConfigAction::Close => {
-                            let mut main = main_view::MainViewState::default();
-                            main.rebuild(&self.db, &self.search_index);
+                            let main = fresh_overview_state(&self.db, &self.search_index, None);
                             self.mode = Mode::Main(main);
                         }
                     }
@@ -702,6 +870,39 @@ mod tests {
             None,
         );
         (app, old_path, default_path)
+    }
+
+    fn app_with_settings(dir: &ScratchDir, title: &str, settings: Settings) -> (App, PathBuf) {
+        let data_path = dir.path("data/commands.json");
+        CommandStore::new(&data_path)
+            .save(&database(title))
+            .expect("initial database");
+        let settings_path = dir.path("config/settings.json");
+        settings.save(&settings_path).expect("settings");
+        let app = App::new(
+            Instant::now(),
+            AppPaths {
+                settings: settings_path.clone(),
+                default_data: dir.path("default/commands.json"),
+                data: data_path,
+            },
+            SettingsLoad {
+                settings,
+                notice: None,
+            },
+            Source::Settings,
+            false,
+            None,
+        );
+        (app, settings_path)
+    }
+
+    fn selected_category(state: &main_view::MainViewState) -> Option<String> {
+        let selected = state.selected?;
+        match state.rows.get(selected) {
+            Some(main_view::Row::Category { name, .. }) => Some(name.clone()),
+            _ => None,
+        }
     }
 
     #[test]
@@ -984,5 +1185,142 @@ mod tests {
         assert_eq!(app.data_path, old_path);
         assert!(old_path.is_file());
         assert!(CommandStore::new(&new_path).load().is_ok());
+    }
+
+    #[test]
+    fn remembered_category_is_selected_on_launch() {
+        let dir = ScratchDir::new();
+        let settings = Settings {
+            remember_last_category: true,
+            last_category: Some("Web".to_string()),
+            ..Settings::default()
+        };
+        let (app, _) = app_with_settings(&dir, "Web entry", settings);
+
+        let Mode::Main(state) = &app.mode else {
+            panic!("the database should load into the main view");
+        };
+        assert_eq!(selected_category(state).as_deref(), Some("Web"));
+    }
+
+    #[test]
+    fn remembered_category_uses_the_registry_spelling() {
+        let dir = ScratchDir::new();
+        let settings = Settings {
+            remember_last_category: true,
+            last_category: Some("web".to_string()),
+            ..Settings::default()
+        };
+        let (app, _) = app_with_settings(&dir, "Web entry", settings);
+
+        let Mode::Main(state) = &app.mode else {
+            panic!("the database should load into the main view");
+        };
+        assert_eq!(selected_category(state).as_deref(), Some("Web"));
+    }
+
+    #[test]
+    fn remembered_category_is_ignored_when_disabled() {
+        let dir = ScratchDir::new();
+        let settings = Settings {
+            remember_last_category: false,
+            last_category: Some("Web".to_string()),
+            ..Settings::default()
+        };
+        let (app, _) = app_with_settings(&dir, "Web entry", settings);
+
+        let Mode::Main(state) = &app.mode else {
+            panic!("the database should load into the main view");
+        };
+        assert!(state.selected.is_none());
+    }
+
+    #[test]
+    fn missing_remembered_category_leaves_the_overview_unselected() {
+        let dir = ScratchDir::new();
+        let settings = Settings {
+            remember_last_category: true,
+            last_category: Some("Removed".to_string()),
+            ..Settings::default()
+        };
+        let (app, _) = app_with_settings(&dir, "Web entry", settings);
+
+        let Mode::Main(state) = &app.mode else {
+            panic!("the database should load into the main view");
+        };
+        assert!(state.selected.is_none());
+    }
+
+    #[test]
+    fn opening_a_category_persists_it_when_remembering() {
+        let dir = ScratchDir::new();
+        let settings = Settings {
+            remember_last_category: true,
+            ..Settings::default()
+        };
+        let (mut app, settings_path) = app_with_settings(&dir, "Web entry", settings);
+
+        app.remember_opened_category("Web".to_string());
+
+        let stored = Settings::load(&settings_path);
+        assert!(stored.settings.remember_last_category);
+        assert_eq!(stored.settings.last_category.as_deref(), Some("Web"));
+    }
+
+    #[test]
+    fn opening_a_category_does_not_write_settings_when_remembering_is_off() {
+        let dir = ScratchDir::new();
+        let (mut app, settings_path) = app_with_settings(&dir, "Web entry", Settings::default());
+        std::fs::remove_file(&settings_path).unwrap();
+
+        app.remember_opened_category("Web".to_string());
+
+        assert!(!settings_path.exists());
+        assert_eq!(app.settings.last_category, None);
+    }
+
+    #[test]
+    fn disabling_remembering_forgets_the_stored_category() {
+        let dir = ScratchDir::new();
+        let settings = Settings {
+            remember_last_category: true,
+            last_category: Some("Web".to_string()),
+            ..Settings::default()
+        };
+        let (mut app, settings_path) = app_with_settings(&dir, "Web entry", settings);
+
+        app.set_remember_last_category(false);
+
+        let stored = Settings::load(&settings_path);
+        assert!(!stored.settings.remember_last_category);
+        assert_eq!(stored.settings.last_category, None);
+    }
+
+    #[test]
+    fn enabling_remembering_is_persisted_on_its_own() {
+        let dir = ScratchDir::new();
+        let (mut app, settings_path) = app_with_settings(&dir, "Web entry", Settings::default());
+
+        app.set_remember_last_category(true);
+
+        let stored = Settings::load(&settings_path);
+        assert!(stored.settings.remember_last_category);
+        assert_eq!(stored.settings.last_category, None);
+    }
+
+    #[test]
+    fn a_deleted_remembered_category_is_cleared_after_saving_configure() {
+        let dir = ScratchDir::new();
+        let settings = Settings {
+            remember_last_category: true,
+            last_category: Some("Removed".to_string()),
+            ..Settings::default()
+        };
+        let (mut app, settings_path) = app_with_settings(&dir, "Web entry", settings);
+
+        app.clear_stale_last_category();
+
+        let stored = Settings::load(&settings_path);
+        assert_eq!(stored.settings.last_category, None);
     }
 }
