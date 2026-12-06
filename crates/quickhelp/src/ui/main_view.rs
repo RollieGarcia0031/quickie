@@ -178,13 +178,40 @@ impl MainViewState {
 
     /// Leaves the open category and returns to the overview. Returns `false`
     /// (leaving the state untouched) when not in Category mode.
+    ///
+    /// The category that was left stays selected on the overview so `Enter`
+    /// reopens it.
     pub fn go_back(&mut self, db: &CommandDatabase, index: &SearchIndex) -> bool {
         if !self.in_category_mode() {
             return false;
         }
-        self.active_category = None;
+        let leaving = self.active_category.take();
         self.rebuild(db, index);
+        if let Some(name) = leaving {
+            self.select_overview_category(&name);
+        }
         true
+    }
+
+    /// Selects the overview row for `name` when it exists.
+    ///
+    /// Returns `false` without changing the selection when the list is not the
+    /// overview or the category is no longer in the registry.
+    pub fn select_overview_category(&mut self, name: &str) -> bool {
+        if self.active_category.is_some() {
+            return false;
+        }
+        let row = self.rows.iter().position(
+            |row| matches!(row, Row::Category { name: row_name, .. } if row_name.as_str() == name),
+        );
+        match row {
+            Some(row) => {
+                self.selected = Some(row);
+                self.scroll_selected_into_view = true;
+                true
+            }
+            None => false,
+        }
     }
 
     pub fn selected_entry_index(&self) -> Option<usize> {
@@ -270,9 +297,10 @@ pub fn show(
                 if let Some(row_data) = state.rows.get(*row).cloned() {
                     match row_data {
                         Row::Category { name, .. } => {
-                            state.active_category = Some(name);
+                            state.active_category = Some(name.clone());
                             state.search_text.clear();
                             state.rebuild(db, index);
+                            actions.push(Action::CategoryOpened(name));
                         }
                         Row::Back => {
                             state.go_back(db, index);
@@ -373,7 +401,9 @@ pub fn show(
                     egui::vec2(left_width, ui.available_height()),
                     egui::Layout::top_down(egui::Align::Min),
                     |ui| {
-                        draw_results(ui, db, index, state);
+                        if let Some(action) = draw_results(ui, db, index, state) {
+                            actions.push(action);
+                        }
                     },
                 );
                 ui.separator();
@@ -402,10 +432,11 @@ fn draw_results(
     db: &CommandDatabase,
     index: &SearchIndex,
     state: &mut MainViewState,
-) {
+) -> Option<Action> {
     // Only chase the selection when it actually moved; otherwise the list must
     // stay freely scrollable while a row remains selected.
     let scroll_to_selection = std::mem::take(&mut state.scroll_selected_into_view);
+    let mut opened_category = None;
     egui::ScrollArea::vertical()
         .id_salt("results_list")
         .auto_shrink([false, false])
@@ -524,9 +555,10 @@ fn draw_results(
             if let Some(row_idx) = activate {
                 match state.rows.get(row_idx).cloned() {
                     Some(Row::Category { name, .. }) => {
-                        state.active_category = Some(name);
+                        state.active_category = Some(name.clone());
                         state.search_text.clear();
                         state.rebuild(db, index);
+                        opened_category = Some(name);
                     }
                     Some(Row::Back) => {
                         state.go_back(db, index);
@@ -538,6 +570,8 @@ fn draw_results(
                 }
             }
         });
+
+    opened_category.map(Action::CategoryOpened)
 }
 
 fn entry_row(
@@ -711,7 +745,67 @@ mod tests {
         assert!(state.active_category.is_none());
         assert!(!state.in_category_mode());
         assert!(matches!(state.rows.first(), Some(Row::Category { .. })));
+        let selected = state.selected.expect("the left category stays selected");
+        assert_eq!(
+            state.rows.get(selected),
+            Some(&Row::Category {
+                name: "Web".to_string(),
+                count: 3
+            })
+        );
+    }
+
+    #[test]
+    fn go_back_selects_the_right_category_among_many() {
+        let db = CommandDatabase {
+            categories: vec!["Video".to_string(), "Git".to_string(), "Web".to_string()],
+            commands: Vec::new(),
+        };
+        let index = SearchIndex::new(&db.commands);
+        let mut state = MainViewState {
+            active_category: Some("Git".to_string()),
+            ..Default::default()
+        };
+        state.rebuild(&db, &index);
+
+        assert!(state.go_back(&db, &index));
+
+        let selected = state.selected.expect("the left category stays selected");
+        assert_eq!(
+            state.rows.get(selected),
+            Some(&Row::Category {
+                name: "Git".to_string(),
+                count: 0
+            })
+        );
+    }
+
+    #[test]
+    fn go_back_keeps_no_selection_when_the_category_disappeared() {
+        let db = database(3);
+        let index = SearchIndex::new(&db.commands);
+        let mut state = MainViewState {
+            active_category: Some("Removed".to_string()),
+            ..Default::default()
+        };
+        state.rebuild(&db, &index);
+
+        assert!(state.go_back(&db, &index));
+        assert!(state.active_category.is_none());
         assert!(state.selected.is_none());
+    }
+
+    #[test]
+    fn select_overview_category_is_a_no_op_outside_the_overview() {
+        let db = database(3);
+        let index = SearchIndex::new(&db.commands);
+        let mut state = MainViewState {
+            active_category: Some("Web".to_string()),
+            ..Default::default()
+        };
+        state.rebuild(&db, &index);
+
+        assert!(!state.select_overview_category("Web"));
     }
 
     #[test]

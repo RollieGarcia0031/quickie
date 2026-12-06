@@ -205,9 +205,15 @@ Error messages MUST include the file path and be readable by a non-programmer. T
 
 ### 6.2 `settings.json`
 ```json
-{ "version": 1, "commands_path": "/home/me/Dropbox/commands.json" }
+{
+  "version": 1,
+  "commands_path": "/home/me/Dropbox/commands.json",
+  "remember_last_category": true,
+  "last_category": "Git"
+}
 ```
 - `commands_path` is optional or null (use the default). If it starts with `~` expand the home dir. A relative value is resolved against the directory containing `settings.json`.
+- `remember_last_category` is an optional boolean (default `false`). When true, the category named by `last_category` is selected on the overview at the next launch. Both keys are omitted while unset.
 - Unknown keys are preserved on save. Unreadable or invalid settings file: treat as defaults, and show a non-blocking notice in the status bar. Do not delete it.
 - Written atomically, same helper as 5.
 
@@ -225,6 +231,7 @@ Env var `QUICK_HELP_LOCK` overrides the lock-file path. Relative env values are 
   - Move or Copy: write the current in-memory database to the new path with `save`. Move then removes the old file only after the new file was written successfully.
   - If the new path **already exists**, ask: **Use that file** (load it) / **Overwrite it with the current data** / **Cancel**. Never overwrite without that explicit choice.
 - After a successful change write `settings.json`, reload the database, and return to the main view.
+- **Startup** section: checkbox **Remember the last viewed category between launches** (default off). Within a session the category is always kept selected when going back; this option also restores that selection on the next launch.
 - Disabled with a hint when `QUICK_HELP_DATA` is set.
 
 ### 6.5 First-run adoption of a legacy install
@@ -379,7 +386,7 @@ Only `Category`, `Back` and `Entry` rows are selectable.
 
 **Category mode** (empty query and `active_category` is set): a Back row, a header (`name`, count), then that category's entries in stored order. Auto-select the first entry (if any).
 
-**Overview mode** (empty query, no active category): one `Category` row per registry category, in registry order, with `N item(s)` (singular `1 item`). No auto-selection. Detail pane shows the welcome text.
+**Overview mode** (empty query, no active category): one `Category` row per registry category, in registry order, with `N item(s)` (singular `1 item`). No auto-selection, except after returning from a category (Back row or `Alt+←`): that category's row stays selected so `Enter` reopens it. Detail pane shows the welcome text.
 
 Row visuals:
 - **Entry row**: title (bold; highlighted spans underlined and tinted when searching), a `CLI` or `URL` badge at the right, a one-line monospace snippet (command trimmed, newlines replaced by `  ;  `, truncated with an ellipsis; highlighted when searching), then the description (dimmed, wrapped).
@@ -388,7 +395,7 @@ Row visuals:
 - Selected row uses the theme's selection color.
 
 Interactions:
-- Click a **Category** row: set `active_category`, clear the search text, rebuild. Click **Back**: clear `active_category`, rebuild. Click an **Entry**: select it. `Alt+←` in Category mode does the same as clicking **Back**.
+- Click a **Category** row: set `active_category`, clear the search text, rebuild. Click **Back**: clear `active_category`, rebuild, and select the category just left. Click an **Entry**: select it. `Alt+←` in Category mode does the same as clicking **Back**.
 - Changing the search text always rebuilds the rows. Clearing the text returns to Category or Overview mode (per `active_category`).
 - After Save in Configure: `active_category = None`, search cleared, overview shown.
 - Do the navigation as a **deferred action applied once per frame** (collect `Action`s while drawing, apply after). Never mutate the row list while iterating it.

@@ -301,6 +301,7 @@ fn save_preserves_extra_key_order() {
         version: 1,
         commands_path: Some("~/Dropbox/commands.json".to_string()),
         extra,
+        ..Settings::default()
     };
 
     settings.save(&path).expect("save");
@@ -312,6 +313,120 @@ fn save_preserves_extra_key_order() {
 }
 
 #[test]
+fn save_writes_remember_keys_when_set() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let path = dir.path().join("settings.json");
+    let settings = Settings {
+        remember_last_category: true,
+        last_category: Some("Git".to_string()),
+        ..Settings::default()
+    };
+
+    settings.save(&path).expect("save");
+
+    assert_eq!(
+        fs::read_to_string(&path).expect("read saved"),
+        "{\n  \"version\": 1,\n  \"commands_path\": null,\n  \"remember_last_category\": true,\n  \"last_category\": \"Git\"\n}\n"
+    );
+}
+
+#[test]
+fn load_reads_remember_settings() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let path = dir.path().join("settings.json");
+    fs::write(
+        &path,
+        r#"{"remember_last_category": true, "last_category": "Video", "theme": "dark"}"#,
+    )
+    .expect("write settings");
+
+    let loaded = Settings::load(&path);
+
+    assert_eq!(loaded.notice, None);
+    assert!(loaded.settings.remember_last_category);
+    assert_eq!(loaded.settings.last_category.as_deref(), Some("Video"));
+    assert_eq!(loaded.settings.extra["theme"], json!("dark"));
+    assert!(!loaded.settings.extra.contains_key("remember_last_category"));
+    assert!(!loaded.settings.extra.contains_key("last_category"));
+}
+
+#[test]
+fn blank_last_category_is_treated_as_unset() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let path = dir.path().join("settings.json");
+    fs::write(
+        &path,
+        r#"{"remember_last_category": true, "last_category": "   "}"#,
+    )
+    .expect("write settings");
+
+    let loaded = Settings::load(&path);
+
+    assert_eq!(loaded.notice, None);
+    assert!(loaded.settings.remember_last_category);
+    assert_eq!(loaded.settings.last_category, None);
+}
+
+#[test]
+fn wrong_typed_remember_settings_return_defaults_with_a_notice() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let flag_path = dir.path().join("flag.json");
+    fs::write(
+        &flag_path,
+        r#"{"remember_last_category": "yes", "last_category": "Git"}"#,
+    )
+    .expect("write settings");
+
+    let loaded = Settings::load(&flag_path);
+    assert_eq!(loaded.settings, Settings::default());
+    assert!(loaded
+        .notice
+        .expect("notice")
+        .contains("\"remember_last_category\" must be a boolean"));
+
+    let category_path = dir.path().join("category.json");
+    fs::write(
+        &category_path,
+        r#"{"remember_last_category": true, "last_category": 5}"#,
+    )
+    .expect("write settings");
+
+    let loaded = Settings::load(&category_path);
+    assert_eq!(loaded.settings, Settings::default());
+    assert!(loaded
+        .notice
+        .expect("notice")
+        .contains("\"last_category\" must be a string or null"));
+}
+
+#[test]
+fn remember_settings_round_trip() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let source = dir.path().join("settings.json");
+    let target = dir.path().join("copy.json");
+    let settings = Settings {
+        remember_last_category: true,
+        last_category: Some("System".to_string()),
+        extra: {
+            let mut extra = Map::new();
+            extra.insert("theme".to_string(), json!("dark"));
+            extra
+        },
+        ..Settings::default()
+    };
+
+    settings.save(&source).expect("save source");
+    let loaded = Settings::load(&source);
+    loaded.settings.save(&target).expect("save copy");
+    let reloaded = Settings::load(&target);
+
+    assert_eq!(reloaded.notice, None);
+    assert_eq!(reloaded.settings, loaded.settings);
+    assert!(reloaded.settings.remember_last_category);
+    assert_eq!(reloaded.settings.last_category.as_deref(), Some("System"));
+}
+
+#[test]
 fn save_skips_extra_keys_that_duplicate_known_fields() {
     let dir = tempfile::tempdir().expect("temp dir");
     let path = dir.path().join("settings.json");
@@ -319,6 +434,8 @@ fn save_skips_extra_keys_that_duplicate_known_fields() {
     let mut extra = Map::new();
     extra.insert("version".to_string(), json!(99));
     extra.insert("commands_path".to_string(), json!("shadowed"));
+    extra.insert("remember_last_category".to_string(), json!(true));
+    extra.insert("last_category".to_string(), json!("Ghost"));
     let settings = Settings {
         extra,
         ..Settings::default()
@@ -335,6 +452,8 @@ fn save_skips_extra_keys_that_duplicate_known_fields() {
     let reloaded = Settings::load(&path);
     assert_eq!(reloaded.settings.version, 1);
     assert_eq!(reloaded.settings.commands_path, None);
+    assert!(!reloaded.settings.remember_last_category);
+    assert_eq!(reloaded.settings.last_category, None);
 }
 
 #[test]

@@ -279,3 +279,23 @@ for the comparison build only.
   colors (`TEXT_PRIMARY`, `TEXT_SECONDARY`, `TEXT_SELECTED_SECONDARY`) and
   distinct surface layers keep list rows, search highlights, badges, and cards
   legible.
+
+## User request: category selection persistence (2026-12-06)
+
+- **In-session selection is always preserved.** Returning from a category
+  (clicking the Back row or pressing `Alt+←`) rebuilds the overview and selects
+  that category's row, so `Enter` reopens it. This intentionally deviates from
+  SPEC 9.4's "Overview ... No auto-selection": the first overview and resets
+  after Configure still start unselected; only the back-navigation path selects
+  a row.
+- **Cross-launch remembering is opt-in.** New `settings.json` keys
+  `remember_last_category` (bool, default `false`) and `last_category`
+  (string, optional). Both are omitted when unset, so the default settings file
+  is byte-identical to the previous output. `version` stays 1 because the keys
+  are additive and missing keys fall back to defaults.
+- **Write timing.** `last_category` is written when a category is opened rather
+  than on exit, so a crash during use does not lose the value. Writes are
+  skipped when the value is unchanged and failures are non-blocking (a status
+  notice). Turning the option off also clears the stored category. A category
+  deleted or renamed in Configure is dropped from the setting on the next
+  successful save because it no longer matches the registry.
