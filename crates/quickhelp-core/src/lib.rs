@@ -15,7 +15,7 @@ pub use search::{
     Query, SearchIndex,
 };
 pub use settings::{
-    legacy_candidate, resolve_data_file, Settings, SettingsError, SettingsLoad, Source,
+    legacy_candidate, resolve_data_file, Settings, SettingsError, SettingsLoad, Source, ThemeMode,
     SETTINGS_VERSION,
 };
 pub use storage::{CommandStore, StorageError};

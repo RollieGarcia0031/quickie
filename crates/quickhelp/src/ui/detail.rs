@@ -25,7 +25,7 @@ pub fn show(
             ui.set_width(ui.available_width());
             match selected {
                 Some(cmd) => {
-                    ui.heading(RichText::new(&cmd.title).color(theme::TEXT_STRONG));
+                    ui.heading(RichText::new(&cmd.title).color(theme::palette().text_strong));
                     ui.add_space(6.0);
                     ui.horizontal_wrapped(|ui| {
                         widgets::chip(ui, &cmd.category);
@@ -58,9 +58,9 @@ pub fn show(
                         }
                     });
                     ui.add_space(12.0);
-                    ui.label(RichText::new("Description").strong().color(theme::TEXT_STRONG));
+                    ui.label(RichText::new("Description").strong().color(theme::palette().text_strong));
                     ui.add(
-                        egui::Label::new(RichText::new(&cmd.description).color(theme::TEXT_PRIMARY))
+                        egui::Label::new(RichText::new(&cmd.description).color(theme::palette().text_primary))
                             .wrap()
                             .selectable(true),
                     );
@@ -68,14 +68,14 @@ pub fn show(
                     ui.label(
                         RichText::new("Command / Snippet")
                             .strong()
-                            .color(theme::TEXT_STRONG),
+                            .color(theme::palette().text_strong),
                     );
                     let mut cmd_text = cmd.command.clone();
                     ui.add(
                         egui::TextEdit::multiline(&mut cmd_text)
                             .font(egui::TextStyle::Monospace)
-                            .text_color(theme::TEXT_STRONG)
-                            .background_color(theme::SURFACE_CODE)
+                            .text_color(theme::palette().text_strong)
+                            .background_color(theme::palette().surface_code)
                             .desired_rows(4)
                             .desired_width(f32::INFINITY)
                             .interactive(false),
@@ -87,12 +87,12 @@ pub fn show(
                             ui.label(
                                 RichText::new("Notes & Tips")
                                     .strong()
-                                    .color(theme::TEXT_STRONG),
+                                    .color(theme::palette().text_strong),
                             );
                             ui.add_space(4.0);
                             ui.add(
                                 egui::Label::new(
-                                    RichText::new(&cmd.notes).color(theme::TEXT_PRIMARY),
+                                    RichText::new(&cmd.notes).color(theme::palette().text_primary),
                                 )
                                 .wrap()
                                 .selectable(true),
@@ -102,20 +102,20 @@ pub fn show(
                 }
                 None => {
                     if searching {
-                        ui.heading(RichText::new("No matching commands").color(theme::TEXT_STRONG));
+                        ui.heading(RichText::new("No matching commands").color(theme::palette().text_strong));
                         ui.add_space(8.0);
                         ui.label(
                             RichText::new("Try another keyword, tool name, or category.")
-                                .color(theme::TEXT_SECONDARY),
+                                .color(theme::palette().text_secondary),
                         );
                     } else {
-                        ui.heading(RichText::new("Quick Help Center").color(theme::TEXT_STRONG));
+                        ui.heading(RichText::new("Quick Help Center").color(theme::palette().text_strong));
                         ui.add_space(8.0);
                         ui.label(
                             RichText::new(
                                 "Browse categories on the left or search above to quickly copy commands, scripts, and tool reference links.",
                             )
-                            .color(theme::TEXT_PRIMARY),
+                            .color(theme::palette().text_primary),
                         );
                         ui.add_space(14.0);
                         theme::card_frame(ui.style()).show(ui, |ui| {
@@ -123,7 +123,7 @@ pub fn show(
                             ui.label(
                                 RichText::new("Keyboard Shortcuts")
                                     .strong()
-                                    .color(theme::TEXT_STRONG),
+                                    .color(theme::palette().text_strong),
                             );
                             ui.add_space(8.0);
                             egui::Grid::new("welcome_shortcuts")
@@ -139,7 +139,7 @@ pub fn show(
                                         ("Ctrl + ,", "Open Configure"),
                                     ] {
                                         widgets::chip(ui, key);
-                                        ui.label(RichText::new(desc).color(theme::TEXT_PRIMARY));
+                                        ui.label(RichText::new(desc).color(theme::palette().text_primary));
                                         ui.end_row();
                                     }
                                 });

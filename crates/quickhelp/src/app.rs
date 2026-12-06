@@ -4,7 +4,9 @@ use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use eframe::egui;
-use quickhelp_core::{CommandDatabase, CommandStore, SearchIndex, Settings, SettingsLoad, Source};
+use quickhelp_core::{
+    CommandDatabase, CommandStore, SearchIndex, Settings, SettingsLoad, Source, ThemeMode,
+};
 
 use crate::ui::{config_view, error_view, main_view, settings_view};
 
@@ -26,6 +28,7 @@ pub enum Action {
     SettingsReload,
     SettingsReveal,
     SettingsResetDefaultOverride,
+    SettingsTheme(ThemeMode),
     SettingsRememberLastCategory(bool),
     SettingsChangePath {
         path: PathBuf,
@@ -282,6 +285,7 @@ impl App {
                     self.env_data_override,
                     self.settings_notice.clone(),
                 );
+                settings.set_theme(self.settings.theme);
                 settings.set_remember_last_category(self.settings.remember_last_category);
                 self.mode = Mode::Config(Box::new(config_view::ConfigState::with_settings(
                     self.db.clone(),
@@ -293,6 +297,9 @@ impl App {
             }
             Action::SettingsReload => self.reload_settings_data(),
             Action::SettingsResetDefaultOverride => self.reset_default_override(),
+            Action::SettingsTheme(theme) => {
+                self.set_theme(theme);
+            }
             Action::SettingsRememberLastCategory(enabled) => {
                 self.set_remember_last_category(enabled);
             }
@@ -577,6 +584,28 @@ impl App {
         }
     }
 
+    /// Persists the selected appearance and applies it on the next frame.
+    /// A failed write leaves the previous theme active and reports the error.
+    fn set_theme(&mut self, theme: ThemeMode) {
+        if self.settings.theme == theme {
+            return;
+        }
+        let mut next = self.settings.clone();
+        next.theme = theme;
+        match next.save(&self.settings_path) {
+            Ok(()) => {
+                self.settings = next;
+                self.settings_notice = None;
+            }
+            Err(err) => {
+                self.set_settings_error(err.to_string());
+                if let Mode::Config(state) = &mut self.mode {
+                    state.set_settings_theme(self.settings.theme);
+                }
+            }
+        }
+    }
+
     /// Enables or disables cross-launch category remembering. Disabling also
     /// forgets the stored category.
     fn set_remember_last_category(&mut self, enabled: bool) {
@@ -669,7 +698,7 @@ impl App {
                     crate::ui::theme::card_frame(ui.style()).show(ui, |ui| {
                         ui.heading(
                             egui::RichText::new("Existing commands file found")
-                                .color(crate::ui::theme::TEXT_STRONG),
+                                .color(crate::ui::theme::palette().text_strong),
                         );
                         ui.add_space(10.0);
                         ui.label(
@@ -677,7 +706,7 @@ impl App {
                                 "A commands.json file was found at:\n{}",
                                 legacy_path.display()
                             ))
-                            .color(crate::ui::theme::TEXT_PRIMARY),
+                            .color(crate::ui::theme::palette().text_primary),
                         );
                         ui.add_space(18.0);
                         ui.horizontal(|ui| {
@@ -752,7 +781,7 @@ impl eframe::App for App {
 
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
-        crate::ui::theme::apply(&ctx);
+        crate::ui::theme::apply(&ctx, self.settings.theme);
         self.handle_first_frame(&ctx, frame);
         if self.copied_feedback_active() {
             ctx.request_repaint_after(std::time::Duration::from_millis(100));
@@ -1185,6 +1214,33 @@ mod tests {
         assert_eq!(app.data_path, old_path);
         assert!(old_path.is_file());
         assert!(CommandStore::new(&new_path).load().is_ok());
+    }
+
+    #[test]
+    fn changing_theme_persists_it_immediately() {
+        let dir = ScratchDir::new();
+        let (mut app, settings_path) = app_with_settings(&dir, "Web entry", Settings::default());
+
+        app.set_theme(ThemeMode::Light);
+
+        assert_eq!(app.settings.theme, ThemeMode::Light);
+        assert_eq!(
+            Settings::load(&settings_path).settings.theme,
+            ThemeMode::Light
+        );
+    }
+
+    #[test]
+    fn theme_write_failure_keeps_the_previous_mode() {
+        let dir = ScratchDir::new();
+        let (mut app, _) = app_with_settings(&dir, "Web entry", Settings::default());
+        let blocking_file = dir.path("not-a-directory");
+        std::fs::write(&blocking_file, "block").unwrap();
+        app.settings_path = blocking_file.join("settings.json");
+
+        app.set_theme(ThemeMode::Light);
+
+        assert_eq!(app.settings.theme, ThemeMode::Dark);
     }
 
     #[test]

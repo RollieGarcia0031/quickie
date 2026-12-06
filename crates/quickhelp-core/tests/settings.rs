@@ -4,7 +4,8 @@ use std::fs;
 use std::path::PathBuf;
 
 use quickhelp_core::settings::{
-    legacy_candidate, resolve_data_file, Settings, SettingsError, Source, SETTINGS_VERSION,
+    legacy_candidate, resolve_data_file, Settings, SettingsError, Source, ThemeMode,
+    SETTINGS_VERSION,
 };
 use serde_json::{json, Map};
 
@@ -258,10 +259,11 @@ fn load_reads_paths_and_preserves_unknown_keys() {
         Some("~/Dropbox/commands.json")
     );
     assert_eq!(loaded.settings.version, SETTINGS_VERSION);
+    assert_eq!(loaded.settings.theme, ThemeMode::Dark);
     assert_eq!(loaded.settings.extra["window_width"], json!(900));
-    assert_eq!(loaded.settings.extra["theme"], json!("dark"));
+    assert!(!loaded.settings.extra.contains_key("theme"));
     let keys: Vec<&str> = loaded.settings.extra.keys().map(String::as_str).collect();
-    assert_eq!(keys, vec!["window_width", "theme"]);
+    assert_eq!(keys, vec!["window_width"]);
 }
 
 #[test]
@@ -286,6 +288,76 @@ fn save_writes_defaults_exactly() {
     assert_eq!(
         fs::read_to_string(&path).expect("read saved"),
         "{\n  \"version\": 1,\n  \"commands_path\": null\n}\n"
+    );
+}
+
+#[test]
+fn theme_defaults_to_dark_and_is_omitted_from_the_default_file() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let path = dir.path().join("settings.json");
+
+    assert_eq!(Settings::default().theme, ThemeMode::Dark);
+    Settings::default().save(&path).expect("save");
+
+    assert!(!fs::read_to_string(&path)
+        .expect("read saved")
+        .contains("theme"));
+}
+
+#[test]
+fn light_theme_is_loaded_and_saved() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let source = dir.path().join("settings.json");
+    let target = dir.path().join("copy.json");
+    fs::write(&source, r#"{"theme": "light"}"#).expect("write settings");
+
+    let loaded = Settings::load(&source);
+    assert_eq!(loaded.notice, None);
+    assert_eq!(loaded.settings.theme, ThemeMode::Light);
+
+    loaded.settings.save(&target).expect("save copy");
+    assert_eq!(
+        fs::read_to_string(&target).expect("read saved"),
+        "{\n  \"version\": 1,\n  \"commands_path\": null,\n  \"theme\": \"light\"\n}\n"
+    );
+    assert_eq!(Settings::load(&target).settings.theme, ThemeMode::Light);
+}
+
+#[test]
+fn theme_values_are_tolerant_and_fall_back_to_dark() {
+    let dir = tempfile::tempdir().expect("temp dir");
+
+    for text in [
+        r#"{"theme": "neon"}"#,
+        r#"{"theme": 5}"#,
+        r#"{"theme": null}"#,
+        r#"{"theme": ""}"#,
+    ] {
+        let path = dir.path().join("settings.json");
+        fs::write(&path, text).expect("write settings");
+        let loaded = Settings::load(&path);
+        assert_eq!(loaded.notice, None, "input {text} should be tolerated");
+        assert_eq!(loaded.settings.theme, ThemeMode::Dark, "input {text}");
+        assert!(!loaded.settings.extra.contains_key("theme"));
+    }
+}
+
+#[test]
+fn save_writes_theme_before_remember_keys() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let path = dir.path().join("settings.json");
+    let settings = Settings {
+        theme: ThemeMode::Light,
+        remember_last_category: true,
+        last_category: Some("Web".to_string()),
+        ..Settings::default()
+    };
+
+    settings.save(&path).expect("save");
+
+    assert_eq!(
+        fs::read_to_string(&path).expect("read saved"),
+        "{\n  \"version\": 1,\n  \"commands_path\": null,\n  \"theme\": \"light\",\n  \"remember_last_category\": true,\n  \"last_category\": \"Web\"\n}\n"
     );
 }
 
@@ -345,7 +417,7 @@ fn load_reads_remember_settings() {
     assert_eq!(loaded.notice, None);
     assert!(loaded.settings.remember_last_category);
     assert_eq!(loaded.settings.last_category.as_deref(), Some("Video"));
-    assert_eq!(loaded.settings.extra["theme"], json!("dark"));
+    assert!(!loaded.settings.extra.contains_key("theme"));
     assert!(!loaded.settings.extra.contains_key("remember_last_category"));
     assert!(!loaded.settings.extra.contains_key("last_category"));
 }
@@ -405,11 +477,12 @@ fn remember_settings_round_trip() {
     let source = dir.path().join("settings.json");
     let target = dir.path().join("copy.json");
     let settings = Settings {
+        theme: ThemeMode::Light,
         remember_last_category: true,
         last_category: Some("System".to_string()),
         extra: {
             let mut extra = Map::new();
-            extra.insert("theme".to_string(), json!("dark"));
+            extra.insert("custom_setting".to_string(), json!("kept"));
             extra
         },
         ..Settings::default()
@@ -434,6 +507,7 @@ fn save_skips_extra_keys_that_duplicate_known_fields() {
     let mut extra = Map::new();
     extra.insert("version".to_string(), json!(99));
     extra.insert("commands_path".to_string(), json!("shadowed"));
+    extra.insert("theme".to_string(), json!("light"));
     extra.insert("remember_last_category".to_string(), json!(true));
     extra.insert("last_category".to_string(), json!("Ghost"));
     let settings = Settings {
@@ -452,6 +526,7 @@ fn save_skips_extra_keys_that_duplicate_known_fields() {
     let reloaded = Settings::load(&path);
     assert_eq!(reloaded.settings.version, 1);
     assert_eq!(reloaded.settings.commands_path, None);
+    assert_eq!(reloaded.settings.theme, ThemeMode::Dark);
     assert!(!reloaded.settings.remember_last_category);
     assert_eq!(reloaded.settings.last_category, None);
 }

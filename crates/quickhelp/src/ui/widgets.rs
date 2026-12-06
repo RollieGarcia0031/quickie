@@ -19,8 +19,8 @@ pub fn highlighted_job(
 ) -> LayoutJob {
     let mut job = LayoutJob::default();
     let spans = quickhelp_core::search::spans(text, query);
-    let highlight_bg = theme::highlight_bg();
-    let highlight_fg = theme::HIGHLIGHT_FG;
+    let highlight_bg = theme::palette().highlight_bg;
+    let highlight_fg = theme::palette().highlight_fg;
 
     let mut last = 0;
     for (start, end) in spans {
@@ -85,15 +85,15 @@ fn push_range(
 pub fn kind_badge(ui: &mut egui::Ui, is_url: bool, label: &str) {
     let (bg, border, fg) = if is_url {
         (
-            theme::BADGE_URL_BG,
-            theme::BADGE_URL_BORDER,
-            theme::BADGE_URL_TEXT,
+            theme::palette().badge_url_bg,
+            theme::palette().badge_url_border,
+            theme::palette().badge_url_text,
         )
     } else {
         (
-            theme::BADGE_CLI_BG,
-            theme::BADGE_CLI_BORDER,
-            theme::BADGE_CLI_TEXT,
+            theme::palette().badge_cli_bg,
+            theme::palette().badge_cli_border,
+            theme::palette().badge_cli_text,
         )
     };
     pill(ui, label, bg, border, fg);
@@ -104,9 +104,9 @@ pub fn chip(ui: &mut egui::Ui, text: &str) {
     pill(
         ui,
         text,
-        theme::CHIP_BG,
-        theme::CHIP_BORDER,
-        theme::CHIP_TEXT,
+        theme::palette().chip_bg,
+        theme::palette().chip_border,
+        theme::palette().chip_text,
     );
 }
 
@@ -114,12 +114,16 @@ pub fn chip(ui: &mut egui::Ui, text: &str) {
 pub fn count_pill(ui: &mut egui::Ui, text: &str, selected: bool) {
     let (bg, border, fg) = if selected {
         (
-            Color32::from_rgb(38, 80, 128),
-            Color32::from_rgb(98, 162, 232),
-            theme::TEXT_STRONG,
+            theme::palette().count_pill_selected_bg,
+            theme::palette().count_pill_selected_border,
+            theme::palette().text_strong,
         )
     } else {
-        (theme::CHIP_BG, theme::BORDER_SUBTLE, theme::TEXT_SECONDARY)
+        (
+            theme::palette().chip_bg,
+            theme::palette().border_subtle,
+            theme::palette().text_secondary,
+        )
     };
     pill(ui, text, bg, border, fg);
 }
@@ -156,11 +160,11 @@ pub fn interactive_row(
     let frame_resp = prepared.allocate_space(ui);
     let resp = ui.interact(frame_resp.rect, id, Sense::click());
     if selected {
-        prepared.frame.fill = theme::ROW_SELECTED_BG;
-        prepared.frame.stroke = Stroke::new(1.0, theme::ROW_SELECTED_BORDER);
+        prepared.frame.fill = theme::palette().row_selected_bg;
+        prepared.frame.stroke = Stroke::new(1.0, theme::palette().row_selected_border);
     } else if resp.hovered() {
-        prepared.frame.fill = theme::ROW_HOVER_BG;
-        prepared.frame.stroke = Stroke::new(1.0, theme::ROW_HOVER_BORDER);
+        prepared.frame.fill = theme::palette().row_hover_bg;
+        prepared.frame.stroke = Stroke::new(1.0, theme::palette().row_hover_border);
     }
     prepared.paint(ui);
     if scroll_into_view {
@@ -216,11 +220,11 @@ pub fn accent_button(ui: &mut egui::Ui, enabled: bool, label: &str) -> egui::Res
         enabled,
         label,
         ButtonPalette {
-            bg: theme::ACCENT_BG,
-            hover_bg: theme::ACCENT_HOVER_BG,
-            active_bg: theme::ACCENT_ACTIVE_BG,
-            border: theme::ACCENT_BORDER,
-            fg: theme::ACCENT_TEXT,
+            bg: theme::palette().accent_bg,
+            hover_bg: theme::palette().accent_hover_bg,
+            active_bg: theme::palette().accent_active_bg,
+            border: theme::palette().accent_border,
+            fg: theme::palette().accent_text,
         },
     )
 }
@@ -232,11 +236,11 @@ pub fn success_button(ui: &mut egui::Ui, enabled: bool, label: &str) -> egui::Re
         enabled,
         label,
         ButtonPalette {
-            bg: theme::SUCCESS_BG,
-            hover_bg: theme::SUCCESS_HOVER_BG,
-            active_bg: theme::SUCCESS_ACTIVE_BG,
-            border: theme::SUCCESS_BORDER,
-            fg: theme::SUCCESS_TEXT,
+            bg: theme::palette().success_bg,
+            hover_bg: theme::palette().success_hover_bg,
+            active_bg: theme::palette().success_active_bg,
+            border: theme::palette().success_border,
+            fg: theme::palette().success_text,
         },
     )
 }
@@ -248,11 +252,11 @@ pub fn danger_button(ui: &mut egui::Ui, enabled: bool, label: &str) -> egui::Res
         enabled,
         label,
         ButtonPalette {
-            bg: theme::DANGER_BG,
-            hover_bg: theme::DANGER_HOVER_BG,
-            active_bg: theme::DANGER_ACTIVE_BG,
-            border: theme::DANGER_BORDER,
-            fg: theme::DANGER_TEXT,
+            bg: theme::palette().danger_bg,
+            hover_bg: theme::palette().danger_hover_bg,
+            active_bg: theme::palette().danger_active_bg,
+            border: theme::palette().danger_border,
+            fg: theme::palette().danger_text,
         },
     )
 }

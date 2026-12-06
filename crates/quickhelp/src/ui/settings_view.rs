@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 
 use eframe::egui::{self, RichText};
-use quickhelp_core::Source;
+use quickhelp_core::{Source, ThemeMode};
 
 use crate::ui::{theme, widgets};
 
@@ -23,6 +23,7 @@ pub enum SettingsAction {
     Reload,
     Reveal,
     ResetDefaultOverride,
+    SetTheme(ThemeMode),
     SetRememberLastCategory(bool),
     ChangePath {
         path: PathBuf,
@@ -44,6 +45,7 @@ pub struct SettingsViewState {
     default_path: PathBuf,
     source: Source,
     env_override: bool,
+    theme: ThemeMode,
     remember_last_category: bool,
     dialog: Option<(PathBuf, DialogKind, bool)>,
     error: Option<String>,
@@ -63,10 +65,22 @@ impl SettingsViewState {
             default_path,
             source,
             env_override,
+            theme: ThemeMode::Dark,
             remember_last_category: false,
             dialog: None,
             error: notice,
         }
+    }
+
+    /// Updates the appearance selection without writing to disk.
+    pub fn set_theme(&mut self, theme: ThemeMode) {
+        self.theme = theme;
+    }
+
+    /// The currently selected appearance.
+    #[cfg(test)]
+    pub(crate) fn theme(&self) -> ThemeMode {
+        self.theme
     }
 
     /// Updates the cross-launch remembering checkbox without touching disk.
@@ -118,7 +132,22 @@ impl SettingsViewState {
 /// Draws the Settings page and returns requested application operations.
 pub fn show(ui: &mut egui::Ui, state: &mut SettingsViewState) -> Vec<SettingsAction> {
     let mut actions = Vec::new();
-    ui.heading(RichText::new("Database Location").color(theme::TEXT_STRONG));
+    egui::ScrollArea::vertical()
+        .id_salt("settings_page_scroll")
+        .auto_shrink([false, false])
+        .show(ui, |ui| {
+            show_sections(ui, state, &mut actions);
+        });
+    draw_dialog(ui, state, &mut actions);
+    actions
+}
+
+fn show_sections(
+    ui: &mut egui::Ui,
+    state: &mut SettingsViewState,
+    actions: &mut Vec<SettingsAction>,
+) {
+    ui.heading(RichText::new("Database Location").color(theme::palette().text_strong));
     ui.add_space(8.0);
 
     theme::card_frame(ui.style()).show(ui, |ui| {
@@ -130,29 +159,34 @@ pub fn show(ui: &mut egui::Ui, state: &mut SettingsViewState) -> Vec<SettingsAct
                 ui.label(
                     RichText::new("Current file")
                         .strong()
-                        .color(theme::TEXT_STRONG),
+                        .color(theme::palette().text_strong),
                 );
                 ui.add(
                     egui::Label::new(
-                        RichText::new(state.path.display().to_string()).color(theme::TEXT_PRIMARY),
+                        RichText::new(state.path.display().to_string())
+                            .color(theme::palette().text_primary),
                     )
                     .wrap(),
                 );
                 ui.end_row();
 
-                ui.label(RichText::new("Source").strong().color(theme::TEXT_STRONG));
-                ui.label(RichText::new(state.source.label()).color(theme::TEXT_PRIMARY));
+                ui.label(
+                    RichText::new("Source")
+                        .strong()
+                        .color(theme::palette().text_strong),
+                );
+                ui.label(RichText::new(state.source.label()).color(theme::palette().text_primary));
                 ui.end_row();
 
                 ui.label(
                     RichText::new("File status")
                         .strong()
-                        .color(theme::TEXT_STRONG),
+                        .color(theme::palette().text_strong),
                 );
                 let (status_text, status_color) = if state.path.is_file() {
-                    ("File exists", theme::BADGE_CLI_TEXT)
+                    ("File exists", theme::palette().badge_cli_text)
                 } else {
-                    ("File does not exist", theme::WARN_FG)
+                    ("File does not exist", theme::palette().warn_fg)
                 };
                 ui.label(RichText::new(status_text).color(status_color));
                 ui.end_row();
@@ -173,7 +207,7 @@ pub fn show(ui: &mut egui::Ui, state: &mut SettingsViewState) -> Vec<SettingsAct
         ui.colored_label(ui.visuals().warn_fg_color, error);
     }
 
-    ui.add_space(12.0);
+    ui.add_space(8.0);
     ui.add_enabled_ui(!state.env_override, |ui| {
         ui.horizontal_wrapped(|ui| {
             if ui.button("Choose location…").clicked() {
@@ -185,14 +219,14 @@ pub fn show(ui: &mut egui::Ui, state: &mut SettingsViewState) -> Vec<SettingsAct
                     dialog = dialog.set_directory(parent);
                 }
                 if let Some(path) = dialog.save_file() {
-                    select_path(state, path, false, &mut actions);
+                    select_path(state, path, false, actions);
                 }
             }
             if ui.button("Reveal in file manager").clicked() {
                 actions.push(SettingsAction::Reveal);
             }
             if ui.button("Reset to default").clicked() {
-                select_path(state, state.default_path.clone(), true, &mut actions);
+                select_path(state, state.default_path.clone(), true, actions);
             }
             if ui.button("Reload from disk").clicked() {
                 state.clear_error();
@@ -201,8 +235,29 @@ pub fn show(ui: &mut egui::Ui, state: &mut SettingsViewState) -> Vec<SettingsAct
         });
     });
 
-    ui.add_space(18.0);
-    ui.heading(RichText::new("Startup").color(theme::TEXT_STRONG));
+    ui.add_space(12.0);
+    ui.heading(RichText::new("Appearance").color(theme::palette().text_strong));
+    ui.add_space(6.0);
+    theme::card_frame(ui.style()).show(ui, |ui| {
+        ui.set_width(ui.available_width());
+        let mut selected = state.theme;
+        ui.horizontal(|ui| {
+            ui.label(
+                RichText::new("Theme")
+                    .strong()
+                    .color(theme::palette().text_strong),
+            );
+            ui.radio_value(&mut selected, ThemeMode::Dark, "Dark");
+            ui.radio_value(&mut selected, ThemeMode::Light, "Light");
+        });
+        if selected != state.theme {
+            state.theme = selected;
+            actions.push(SettingsAction::SetTheme(selected));
+        }
+    });
+
+    ui.add_space(12.0);
+    ui.heading(RichText::new("Startup").color(theme::palette().text_strong));
     ui.add_space(8.0);
     theme::card_frame(ui.style()).show(ui, |ui| {
         ui.set_width(ui.available_width());
@@ -224,12 +279,9 @@ pub fn show(ui: &mut egui::Ui, state: &mut SettingsViewState) -> Vec<SettingsAct
                  Turn this on to select that category when Quick Help starts again.",
             )
             .small()
-            .color(theme::TEXT_SECONDARY),
+            .color(theme::palette().text_secondary),
         );
     });
-
-    draw_dialog(ui, state, &mut actions);
-    actions
 }
 
 fn select_path(
@@ -356,6 +408,23 @@ mod tests {
         fn drop(&mut self) {
             let _ = std::fs::remove_dir_all(&self.0);
         }
+    }
+
+    #[test]
+    fn theme_defaults_to_dark_and_can_be_updated() {
+        let mut state = SettingsViewState::new(
+            PathBuf::from("current.json"),
+            PathBuf::from("default.json"),
+            Source::Default,
+            false,
+            None,
+        );
+
+        assert_eq!(state.theme(), ThemeMode::Dark);
+        state.set_theme(ThemeMode::Light);
+        assert_eq!(state.theme(), ThemeMode::Light);
+        state.set_theme(ThemeMode::Dark);
+        assert_eq!(state.theme(), ThemeMode::Dark);
     }
 
     #[test]

@@ -330,16 +330,16 @@ pub fn show(
             ui.horizontal(|ui| {
                 let status = status_text(db, state, settings_notice);
                 let status_color = if copied_feedback && state.status_override.is_some() {
-                    theme::SUCCESS_TEXT
+                    theme::palette().success_text
                 } else if state.status_override.is_none()
                     && state.search_text.trim().is_empty()
                     && state.parsed_query.is_empty()
                     && state.active_category.is_none()
                     && settings_notice.is_some_and(|n| !n.trim().is_empty())
                 {
-                    theme::WARN_FG
+                    theme::palette().warn_fg
                 } else {
-                    theme::TEXT_PRIMARY
+                    theme::palette().text_primary
                 };
                 ui.label(RichText::new(status).color(status_color));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -348,7 +348,7 @@ pub fn show(
                             "Enter Copy   ↑↓ Browse   Alt+← Back   Ctrl+F Search   Esc Close",
                         )
                         .small()
-                        .color(theme::TEXT_SECONDARY),
+                        .color(theme::palette().text_secondary),
                     );
                 });
             });
@@ -360,7 +360,7 @@ pub fn show(
         .show(ui, |ui| {
             ui.add_space(2.0);
             ui.horizontal(|ui| {
-                ui.heading(RichText::new("Quick Help Center").color(theme::TEXT_STRONG));
+                ui.heading(RichText::new("Quick Help Center").color(theme::palette().text_strong));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if ui.button("Configure").clicked() {
                         actions.push(Action::OpenConfigure);
@@ -450,7 +450,11 @@ fn draw_results(
                     Row::CategoryHeader { name, count } => {
                         ui.add_space(4.0);
                         ui.horizontal(|ui| {
-                            ui.label(RichText::new(&name).strong().color(theme::TEXT_STRONG));
+                            ui.label(
+                                RichText::new(&name)
+                                    .strong()
+                                    .color(theme::palette().text_strong),
+                            );
                             ui.with_layout(
                                 egui::Layout::right_to_left(egui::Align::Center),
                                 |ui| {
@@ -472,7 +476,9 @@ fn draw_results(
                             |ui| {
                                 ui.horizontal(|ui| {
                                     ui.label(
-                                        RichText::new(&name).strong().color(theme::TEXT_STRONG),
+                                        RichText::new(&name)
+                                            .strong()
+                                            .color(theme::palette().text_strong),
                                     );
                                     ui.with_layout(
                                         egui::Layout::right_to_left(egui::Align::Center),
@@ -490,9 +496,9 @@ fn draw_results(
                     }
                     Row::Back => {
                         let text_color = if is_selected {
-                            theme::TEXT_STRONG
+                            theme::palette().text_strong
                         } else {
-                            theme::TEXT_SECONDARY
+                            theme::palette().text_secondary
                         };
                         let resp = widgets::interactive_row(
                             ui,
@@ -536,12 +542,12 @@ fn draw_results(
                             ui.label(
                                 RichText::new(format!("No commands found for '{query}'"))
                                     .strong()
-                                    .color(theme::TEXT_STRONG),
+                                    .color(theme::palette().text_strong),
                             );
                             ui.add_space(4.0);
                             ui.label(
                                 RichText::new("Press Esc to clear search, or browse categories.")
-                                    .color(theme::TEXT_SECONDARY),
+                                    .color(theme::palette().text_secondary),
                             );
                         });
                     }
@@ -584,9 +590,9 @@ fn entry_row(
     scroll_into_view: bool,
 ) -> egui::Response {
     let secondary_color = if selected {
-        theme::TEXT_SELECTED_SECONDARY
+        theme::palette().text_selected_secondary
     } else {
-        theme::TEXT_SECONDARY
+        theme::palette().text_secondary
     };
     widgets::interactive_row(
         ui,
@@ -597,7 +603,7 @@ fn entry_row(
         |ui| {
             ui.vertical(|ui| {
                 ui.horizontal(|ui| {
-                    let title_color = theme::TEXT_STRONG;
+                    let title_color = theme::palette().text_strong;
                     if searching && !query.is_empty() {
                         let job = widgets::highlighted_job(
                             &cmd.title,
