@@ -113,6 +113,9 @@ pub struct App {
     copied_at: Option<Instant>,
     copied_text: Option<String>,
     pending_actions: Vec<Action>,
+    /// Pending last_category that hasn't been persisted yet.
+    /// Used to track retry state when settings save fails.
+    pending_last_category: Option<String>,
 }
 
 impl App {
@@ -151,6 +154,7 @@ impl App {
             copied_at: None,
             copied_text: None,
             pending_actions: Vec::new(),
+            pending_last_category: None,
         };
 
         if let Some(legacy_path) = adoption_legacy {
@@ -546,19 +550,30 @@ impl App {
     }
 
     /// Stores the category the user just opened, when cross-launch remembering
-    /// is enabled. The write is skipped when the value is unchanged.
+    /// is enabled. The write is skipped when the pending value is unchanged.
+    /// On failure, the pending value is retained for retry.
     fn remember_opened_category(&mut self, name: String) {
-        if !self.settings.remember_last_category
-            || self.settings.last_category.as_deref() == Some(name.as_str())
-        {
+        if !self.settings.remember_last_category {
+            return;
+        }
+        // Check against pending value (which includes the persisted one if no pending)
+        let current_pending = self
+            .pending_last_category
+            .as_deref()
+            .or(self.settings.last_category.as_deref());
+        if current_pending == Some(name.as_str()) {
             return;
         }
         let mut next = self.settings.clone();
-        next.last_category = Some(name);
+        next.last_category = Some(name.clone());
         match next.save(&self.settings_path) {
-            Ok(()) => self.settings = next,
+            Ok(()) => {
+                self.settings = next;
+                self.pending_last_category = None;
+                self.settings_notice = None;
+            }
             Err(err) => {
-                self.settings.last_category = next.last_category;
+                self.pending_last_category = Some(name);
                 self.settings_notice = Some(err.to_string());
             }
         }
@@ -592,27 +607,37 @@ impl App {
     }
 
     /// Drops a remembered category that no longer exists after Configure saved.
+    /// On failure, the stale category remains tracked for retry.
     fn clear_stale_last_category(&mut self) {
         if !self.settings.remember_last_category {
             return;
         }
-        let Some(name) = self.settings.last_category.clone() else {
+        // Check both persisted and pending
+        let current = self
+            .pending_last_category
+            .as_deref()
+            .or(self.settings.last_category.as_deref());
+        let Some(name) = current else {
             return;
         };
         if self
             .db
             .categories
             .iter()
-            .any(|category| category.eq_ignore_ascii_case(&name))
+            .any(|category| category.eq_ignore_ascii_case(name))
         {
             return;
         }
         let mut next = self.settings.clone();
         next.last_category = None;
         match next.save(&self.settings_path) {
-            Ok(()) => self.settings = next,
-            Err(err) => {
+            Ok(()) => {
                 self.settings = next;
+                self.pending_last_category = None;
+                self.settings_notice = None;
+            }
+            Err(err) => {
+                self.pending_last_category = Some(name.to_string());
                 self.settings_notice = Some(err.to_string());
             }
         }
