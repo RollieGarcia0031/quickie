@@ -330,7 +330,7 @@ pub fn show(
             ui.horizontal(|ui| {
                 let status = status_text(db, state, settings_notice);
                 let status_color = if copied_feedback && state.status_override.is_some() {
-                    theme::palette().success_text
+                    theme::palette().text_strong
                 } else if state.status_override.is_none()
                     && state.search_text.trim().is_empty()
                     && state.parsed_query.is_empty()
