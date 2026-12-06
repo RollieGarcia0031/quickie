@@ -550,18 +550,16 @@ impl App {
     }
 
     /// Stores the category the user just opened, when cross-launch remembering
-    /// is enabled. The write is skipped when the pending value is unchanged.
-    /// On failure, the pending value is retained for retry.
+    /// is enabled. The write is skipped only when the category is already
+    /// persisted. Failed writes remain retryable via pending_last_category.
     fn remember_opened_category(&mut self, name: String) {
         if !self.settings.remember_last_category {
             return;
         }
-        // Check against pending value (which includes the persisted one if no pending)
-        let current_pending = self
-            .pending_last_category
-            .as_deref()
-            .or(self.settings.last_category.as_deref());
-        if current_pending == Some(name.as_str()) {
+        // Only skip if the category is already confirmed persisted (no pending).
+        if self.pending_last_category.is_none()
+            && self.settings.last_category.as_deref() == Some(name.as_str())
+        {
             return;
         }
         let mut next = self.settings.clone();
@@ -607,27 +605,43 @@ impl App {
     }
 
     /// Drops a remembered category that no longer exists after Configure saved.
+    /// Checks both pending and persisted categories independently.
     /// On failure, the stale category remains tracked for retry.
     fn clear_stale_last_category(&mut self) {
         if !self.settings.remember_last_category {
             return;
         }
-        // Check both persisted and pending
-        let current = self
-            .pending_last_category
-            .as_deref()
-            .or(self.settings.last_category.as_deref());
-        let Some(name) = current else {
+        let mut stale_name = None;
+
+        // Check pending category independently
+        if let Some(pending) = self.pending_last_category.as_deref() {
+            if !self
+                .db
+                .categories
+                .iter()
+                .any(|category| category.eq_ignore_ascii_case(pending))
+            {
+                stale_name = Some(pending.to_string());
+            }
+        }
+
+        // Check persisted category independently (even if pending exists)
+        if stale_name.is_none() {
+            if let Some(persisted) = self.settings.last_category.as_deref() {
+                if !self
+                    .db
+                    .categories
+                    .iter()
+                    .any(|category| category.eq_ignore_ascii_case(persisted))
+                {
+                    stale_name = Some(persisted.to_string());
+                }
+            }
+        }
+
+        let Some(name) = stale_name else {
             return;
         };
-        if self
-            .db
-            .categories
-            .iter()
-            .any(|category| category.eq_ignore_ascii_case(name))
-        {
-            return;
-        }
         let mut next = self.settings.clone();
         next.last_category = None;
         match next.save(&self.settings_path) {
@@ -637,7 +651,7 @@ impl App {
                 self.settings_notice = None;
             }
             Err(err) => {
-                self.pending_last_category = Some(name.to_string());
+                self.pending_last_category = Some(name);
                 self.settings_notice = Some(err.to_string());
             }
         }
