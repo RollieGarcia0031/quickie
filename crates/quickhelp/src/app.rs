@@ -42,7 +42,21 @@ pub struct AppPaths {
     pub data: PathBuf,
 }
 
+/// Builds a fresh overview without restoring the remembered category.
+/// Used after Configure saves/closes so the overview starts unselected.
+fn fresh_overview_state(
+    db: &CommandDatabase,
+    index: &SearchIndex,
+    status: Option<String>,
+) -> main_view::MainViewState {
+    let mut state = main_view::MainViewState::default();
+    state.rebuild(db, index);
+    state.status_override = status;
+    state
+}
+
 /// Builds a fresh overview, restoring the remembered category when enabled.
+/// Used on launch and when the database is reloaded externally.
 fn fresh_main_state(
     db: &CommandDatabase,
     index: &SearchIndex,
@@ -397,10 +411,9 @@ impl App {
                 self.search_index = SearchIndex::new(&db.commands);
                 self.db = db;
                 self.clear_stale_last_category();
-                self.mode = Mode::Main(fresh_main_state(
+                self.mode = Mode::Main(fresh_overview_state(
                     &self.db,
                     &self.search_index,
-                    &self.settings,
                     Some("Saved changes".to_string()),
                 ));
             }
@@ -722,12 +735,7 @@ impl eframe::App for App {
                 if let Some(result) = cfg_result {
                     match result {
                         config_view::ConfigAction::Close => {
-                            let main = fresh_main_state(
-                                &self.db,
-                                &self.search_index,
-                                &self.settings,
-                                None,
-                            );
+                            let main = fresh_overview_state(&self.db, &self.search_index, None);
                             self.mode = Mode::Main(main);
                         }
                     }
