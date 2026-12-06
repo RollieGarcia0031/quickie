@@ -7,7 +7,7 @@ use quickhelp_core::categories::{
     next_selection_after_delete, swap_within_category, validate_new_name,
 };
 use quickhelp_core::model::{DEFAULT_CATEGORY, DEFAULT_TITLE};
-use quickhelp_core::{commit_entry, Command, CommandDatabase, EntryDraft, Kind, Source};
+use quickhelp_core::{commit_entry, Command, CommandDatabase, EntryDraft, Kind, Source, ThemeMode};
 
 use crate::app::Action;
 use crate::ui::{settings_view, theme, widgets};
@@ -247,14 +247,14 @@ pub fn show(ui: &mut egui::Ui, state: &mut ConfigState) -> (Vec<Action>, Option<
                         ui.label(
                             RichText::new("Categories")
                                 .strong()
-                                .color(theme::TEXT_STRONG),
+                                .color(theme::palette().text_strong),
                         );
                     }
                     Page::Commands { category } => {
                         ui.label(
                             RichText::new(format!("Categories › Commands in {category}"))
                                 .strong()
-                                .color(theme::TEXT_STRONG),
+                                .color(theme::palette().text_strong),
                         );
                     }
                     Page::Editor { .. } => {
@@ -264,11 +264,15 @@ pub fn show(ui: &mut egui::Ui, state: &mut ConfigState) -> (Vec<Action>, Option<
                                 editor_title(state)
                             ))
                             .strong()
-                            .color(theme::TEXT_STRONG),
+                            .color(theme::palette().text_strong),
                         );
                     }
                     Page::Settings => {
-                        ui.label(RichText::new("Settings").strong().color(theme::TEXT_STRONG));
+                        ui.label(
+                            RichText::new("Settings")
+                                .strong()
+                                .color(theme::palette().text_strong),
+                        );
                     }
                 }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -328,6 +332,9 @@ pub fn show(ui: &mut egui::Ui, state: &mut ConfigState) -> (Vec<Action>, Option<
                         settings_view::SettingsAction::ResetDefaultOverride => {
                             Action::SettingsResetDefaultOverride
                         }
+                        settings_view::SettingsAction::SetTheme(theme) => {
+                            Action::SettingsTheme(theme)
+                        }
                         settings_view::SettingsAction::SetRememberLastCategory(enabled) => {
                             Action::SettingsRememberLastCategory(enabled)
                         }
@@ -351,10 +358,10 @@ pub fn show(ui: &mut egui::Ui, state: &mut ConfigState) -> (Vec<Action>, Option<
 }
 
 fn show_categories(ui: &mut egui::Ui, state: &mut ConfigState) {
-    ui.heading(RichText::new("Command Categories").color(theme::TEXT_STRONG));
+    ui.heading(RichText::new("Command Categories").color(theme::palette().text_strong));
     ui.label(
         RichText::new("Select a category to view and edit its commands, or add a new category.")
-            .color(theme::TEXT_SECONDARY),
+            .color(theme::palette().text_secondary),
     );
     ui.add_space(8.0);
 
@@ -435,7 +442,7 @@ fn show_categories(ui: &mut egui::Ui, state: &mut ConfigState) {
                                                     ui.label(
                                                         RichText::new(&name)
                                                             .strong()
-                                                            .color(theme::TEXT_STRONG),
+                                                            .color(theme::palette().text_strong),
                                                     );
                                                     ui.with_layout(
                                                         egui::Layout::right_to_left(
@@ -444,9 +451,9 @@ fn show_categories(ui: &mut egui::Ui, state: &mut ConfigState) {
                                                         |ui| {
                                                             ui.label(RichText::new("›").color(
                                                                 if is_selected {
-                                                                    theme::TEXT_STRONG
+                                                                    theme::palette().text_strong
                                                                 } else {
-                                                                    theme::TEXT_SECONDARY
+                                                                    theme::palette().text_secondary
                                                                 },
                                                             ));
                                                             widgets::count_pill(
@@ -528,7 +535,9 @@ fn editor_title(state: &ConfigState) -> String {
 fn show_commands(ui: &mut egui::Ui, state: &mut ConfigState, category: &str) {
     let count = count_commands(&state.db.commands, category);
     ui.horizontal(|ui| {
-        ui.heading(RichText::new(format!("Commands in {category}")).color(theme::TEXT_STRONG));
+        ui.heading(
+            RichText::new(format!("Commands in {category}")).color(theme::palette().text_strong),
+        );
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             widgets::count_pill(
                 ui,
@@ -557,12 +566,12 @@ fn show_commands(ui: &mut egui::Ui, state: &mut ConfigState, category: &str) {
                     ui.label(
                         RichText::new("No commands in this category yet")
                             .strong()
-                            .color(theme::TEXT_STRONG),
+                            .color(theme::palette().text_strong),
                     );
                     ui.add_space(4.0);
                     ui.label(
                         RichText::new("Click '+ Add' below to create your first command.")
-                            .color(theme::TEXT_SECONDARY),
+                            .color(theme::palette().text_secondary),
                     );
                 });
                 return;
@@ -574,9 +583,9 @@ fn show_commands(ui: &mut egui::Ui, state: &mut ConfigState, category: &str) {
                 };
                 let is_selected = selected_pos == Some(pos);
                 let secondary_color = if is_selected {
-                    theme::TEXT_SELECTED_SECONDARY
+                    theme::palette().text_selected_secondary
                 } else {
-                    theme::TEXT_SECONDARY
+                    theme::palette().text_secondary
                 };
                 let resp = widgets::interactive_row(
                     ui,
@@ -590,7 +599,7 @@ fn show_commands(ui: &mut egui::Ui, state: &mut ConfigState, category: &str) {
                                 ui.label(
                                     RichText::new(&command.title)
                                         .strong()
-                                        .color(theme::TEXT_STRONG),
+                                        .color(theme::palette().text_strong),
                                 );
                                 ui.with_layout(
                                     egui::Layout::right_to_left(egui::Align::Center),
@@ -687,7 +696,7 @@ fn show_command_controls(ui: &mut egui::Ui, state: &mut ConfigState, category: &
     ui.label(
         RichText::new("Tip: Double-click any command to configure its details.")
             .small()
-            .color(theme::TEXT_SECONDARY),
+            .color(theme::palette().text_secondary),
     );
     ui.add_space(2.0);
 
@@ -758,13 +767,17 @@ fn show_editor(ui: &mut egui::Ui, state: &mut ConfigState, category: &str, index
                 ui.label(
                     RichText::new("General Information")
                         .strong()
-                        .color(theme::TEXT_STRONG),
+                        .color(theme::palette().text_strong),
                 );
                 ui.add_space(6.0);
 
                 ui.horizontal(|ui| {
                     ui.label("Category:");
-                    ui.label(RichText::new(category).strong().color(theme::TEXT_STRONG));
+                    ui.label(
+                        RichText::new(category)
+                            .strong()
+                            .color(theme::palette().text_strong),
+                    );
                     widgets::chip(ui, "fixed");
                 });
                 ui.add_space(6.0);
@@ -818,15 +831,15 @@ fn show_editor(ui: &mut egui::Ui, state: &mut ConfigState, category: &str, index
                 ui.label(
                     RichText::new("Command / Action")
                         .strong()
-                        .color(theme::TEXT_STRONG),
+                        .color(theme::palette().text_strong),
                 );
                 ui.add_space(6.0);
                 ui.label("Command / URL");
                 ui.add(
                     egui::TextEdit::multiline(&mut editor.draft.command)
                         .code_editor()
-                        .text_color(theme::TEXT_STRONG)
-                        .background_color(theme::SURFACE_CODE)
+                        .text_color(theme::palette().text_strong)
+                        .background_color(theme::palette().surface_code)
                         .lock_focus(false)
                         .desired_width(f32::INFINITY)
                         .desired_rows(4),
@@ -840,7 +853,7 @@ fn show_editor(ui: &mut egui::Ui, state: &mut ConfigState, category: &str, index
                 ui.label(
                     RichText::new("Tags & Notes")
                         .strong()
-                        .color(theme::TEXT_STRONG),
+                        .color(theme::palette().text_strong),
                 );
                 ui.add_space(6.0);
                 ui.label("Tags / Keywords");
@@ -1049,6 +1062,10 @@ impl ConfigState {
 
     pub fn set_settings_remember(&mut self, enabled: bool) {
         self.settings.set_remember_last_category(enabled);
+    }
+
+    pub fn set_settings_theme(&mut self, theme: ThemeMode) {
+        self.settings.set_theme(theme);
     }
 
     pub fn update_settings_location(&mut self, path: std::path::PathBuf, source: Source) {

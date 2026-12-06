@@ -280,6 +280,31 @@ for the comparison build only.
   distinct surface layers keep list rows, search highlights, badges, and cards
   legible.
 
+## User request: Dark/Light theme (2026-12-06)
+
+- **Dark remains the default and is omitted from `settings.json`.** The new
+  top-level `theme` key accepts `"dark"` or `"light"`. A missing value means
+  dark; `Settings::save` writes the key only for light, so a default settings
+  file stays byte-identical to the previous output. `version` stays 1.
+- **Theme values are tolerated like cosmetic preferences.** An unknown string,
+  a non-string value, or `null` falls back to dark without a settings notice or
+  making the whole file invalid. Structural errors in the known path and
+  remembering keys keep their existing strict behavior.
+- **The palette is runtime data, not `const`s.** `ui::theme` now exposes a
+  `Palette` with `DARK` and `LIGHT` variants and a process-wide active mode.
+  Every custom surface, text, border, row, button, badge, chip, highlight, and
+  widget color is read through `palette()`. egui's `Visuals` are installed for
+  both themes once per mode change, so a theme switch does not repaint every
+  frame.
+- **Theme changes save immediately.** The Settings page radio buttons mirror the
+  "Remember the last viewed category" checkbox: selecting a theme applies on the
+  next frame and writes `settings.json` right away. Configure's Cancel does not
+  revert the appearance. A failed write keeps the previous theme and reports the
+  error on the Settings page.
+- **The Settings page scrolls.** Adding Appearance made the three sections
+  taller than the fixed 900x590 window; the page now uses a vertical scroll area
+  so the Startup card and its description remain reachable at any font size.
+
 ## User request: category selection persistence (2026-12-06)
 
 - **In-session selection is always preserved.** Returning from a category

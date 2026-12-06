@@ -13,6 +13,32 @@ use crate::storage::write_atomic;
 /// Settings schema version written to new files.
 pub const SETTINGS_VERSION: u64 = 1;
 
+/// The app colour theme stored in `settings.json`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum ThemeMode {
+    /// The dark, high-contrast theme used by default.
+    #[default]
+    Dark,
+    /// The light theme.
+    Light,
+}
+
+impl ThemeMode {
+    /// The value written to `settings.json`.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            ThemeMode::Dark => "dark",
+            ThemeMode::Light => "light",
+        }
+    }
+}
+
+impl fmt::Display for ThemeMode {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(self.as_str())
+    }
+}
+
 /// User preferences stored in `settings.json`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Settings {
@@ -20,6 +46,8 @@ pub struct Settings {
     pub version: u64,
     /// Configured database path, verbatim (not expanded).
     pub commands_path: Option<String>,
+    /// Colour theme; absent or unrecognised values fall back to [`ThemeMode::Dark`].
+    pub theme: ThemeMode,
     /// Whether the last viewed category should be selected again on launch.
     pub remember_last_category: bool,
     /// The registry spelling of the last category opened, when remembering.
@@ -33,6 +61,7 @@ impl Default for Settings {
         Self {
             version: SETTINGS_VERSION,
             commands_path: None,
+            theme: ThemeMode::Dark,
             remember_last_category: false,
             last_category: None,
             extra: Map::new(),
@@ -80,9 +109,9 @@ impl Settings {
     /// Writes the settings atomically, preserving unknown keys.
     ///
     /// The output always starts with `version` and `commands_path` (as `null`
-    /// when unset). `remember_last_category` and `last_category` are written
-    /// only when set, followed by the preserved extra keys in their stored
-    /// order.
+    /// when unset). `theme` is written only for the non-default light theme,
+    /// `remember_last_category` and `last_category` only when set, followed by
+    /// the preserved extra keys in their stored order.
     pub fn save(&self, path: &Path) -> Result<(), SettingsError> {
         let mut root = Map::new();
         root.insert("version".to_string(), Value::from(self.version));
@@ -93,6 +122,12 @@ impl Settings {
                 None => Value::Null,
             },
         );
+        if self.theme != ThemeMode::Dark {
+            root.insert(
+                "theme".to_string(),
+                Value::String(self.theme.as_str().to_string()),
+            );
+        }
         if self.remember_last_category {
             root.insert("remember_last_category".to_string(), Value::Bool(true));
         }
@@ -102,7 +137,7 @@ impl Settings {
         for (key, value) in &self.extra {
             if matches!(
                 key.as_str(),
-                "version" | "commands_path" | "remember_last_category" | "last_category"
+                "version" | "commands_path" | "theme" | "remember_last_category" | "last_category"
             ) {
                 continue;
             }
@@ -239,6 +274,15 @@ fn parse(text: &str) -> Result<Settings, String> {
         Some(_) => return Err("\"commands_path\" must be a string or null".to_string()),
     };
 
+    // The theme is cosmetic, so an unrecognised value is tolerated and falls
+    // back to the default rather than invalidating the whole settings file.
+    let theme = match object.get("theme") {
+        Some(Value::String(value)) if value.trim().eq_ignore_ascii_case("light") => {
+            ThemeMode::Light
+        }
+        _ => ThemeMode::Dark,
+    };
+
     let remember_last_category = match object.get("remember_last_category") {
         None | Some(Value::Null) => false,
         Some(Value::Bool(value)) => *value,
@@ -256,7 +300,7 @@ fn parse(text: &str) -> Result<Settings, String> {
     for (key, value) in object {
         if matches!(
             key.as_str(),
-            "version" | "commands_path" | "remember_last_category" | "last_category"
+            "version" | "commands_path" | "theme" | "remember_last_category" | "last_category"
         ) {
             continue;
         }
@@ -266,6 +310,7 @@ fn parse(text: &str) -> Result<Settings, String> {
     Ok(Settings {
         version,
         commands_path,
+        theme,
         remember_last_category,
         last_category,
         extra,

@@ -16,10 +16,15 @@ pub fn show(ui: &mut egui::Ui, message: &str) -> Vec<Action> {
                 ui.set_max_width(640.0);
                 theme::card_frame(ui.style()).show(ui, |ui| {
                     ui.heading(
-                        RichText::new("Could not load your commands").color(theme::TEXT_STRONG),
+                        RichText::new("Could not load your commands")
+                            .color(theme::palette().text_strong),
                     );
                     ui.add_space(12.0);
-                    ui.label(RichText::new(message).color(theme::WARN_FG).size(14.0));
+                    ui.label(
+                        RichText::new(message)
+                            .color(theme::palette().warn_fg)
+                            .size(14.0),
+                    );
                     ui.add_space(20.0);
                     ui.horizontal_wrapped(|ui| {
                         if widgets::accent_button(ui, true, "Retry").clicked() {
