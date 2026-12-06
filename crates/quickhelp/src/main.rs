@@ -7,7 +7,6 @@ mod links;
 mod ui;
 
 use std::path::{Path, PathBuf};
-use std::time::Instant;
 
 use directories::ProjectDirs;
 use quickhelp_core::{legacy_candidate, resolve_data_file, Settings, Source};
@@ -20,8 +19,6 @@ fn main() -> eframe::Result<()> {
     if crate::clipboard::is_hold_child_mode(&args) {
         std::process::exit(crate::clipboard::run_hold_child());
     }
-
-    let started = Instant::now();
 
     let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
     let env_data = std::env::var("QUICK_HELP_DATA").ok();
@@ -71,7 +68,7 @@ fn main() -> eframe::Result<()> {
         viewport: eframe::egui::ViewportBuilder::default()
             .with_inner_size([900.0, 590.0])
             .with_resizable(false)
-            .with_always_on_top()
+            
             .with_title("Quick Help Center"),
         centered: true,
         ..Default::default()
@@ -82,7 +79,6 @@ fn main() -> eframe::Result<()> {
         options,
         Box::new(move |_cc| {
             Ok(Box::new(App::new(
-                started,
                 AppPaths {
                     settings: settings_path,
                     default_data: default_data_path,
