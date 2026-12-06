@@ -1,0 +1,52 @@
+Source: quickhelp
+Section: utils
+Priority: optional
+Maintainer: Rollie Garcia <rollie.garcia0031@gmail.com>
+Build-Depends: debhelper-compat (= 13),
+ cargo (>= 1.70),
+ rustc (>= 1.70),
+ libssl-dev,
+ libgtk-3-dev,
+ libwebkit2gtk-4.1-dev,
+ libayatana-appindicator3-dev,
+ libx11-dev,
+ libxkbcommon-dev,
+ libglib2.0-dev,
+ pkg-config,
+ libudev-dev
+Standards-Version: 4.7.0
+Homepage: https://github.com/RollieGarcia0031/quickie
+Vcs-Git: https://github.com/RollieGarcia0031/quickie.git
+Vcs-Browser: https://github.com/RollieGarcia0031/quickie
+Rules-Requires-Root: no
+
+Package: quickhelp
+Architecture: amd64 arm64
+Depends: ${shlibs:Depends}, ${misc:Depends},
+ libgtk-3-0 (>= 3.24),
+ libwebkit2gtk-4.1-0 (>= 2.38),
+ libayatana-appindicator3-1,
+ libx11-6,
+ libxkbcommon0 (>= 1.0),
+ libglib2.0-0 (>= 2.64),
+ libudev1 (>= 247)
+Description: Personal command database with fuzzy search
+ Quick Help Center is a small, cross-platform desktop popup for searching
+ a personal database of shell commands, notes, and links. Bind the
+ executable to a keyboard shortcut in your operating system; each
+ activation starts a fresh process, and closing the window exits it.
+ .
+ Features:
+  * Fuzzy search across titles, descriptions, commands, and keywords
+  * Regex and tag-based filtering (tag:name)
+  * Categories for organizing commands
+  * Copy commands to clipboard with one keystroke
+  * Open URLs directly in browser
+  * Human-readable JSON database
+  * Always-on-top popup window
+  * Dark/light theme support
+  * Cross-platform (Linux, macOS, Windows)
+ .
+ The application uses the system light or dark preference by default.
+ On Wayland, the compositor may ignore the request to center the window
+ or keep it on top.

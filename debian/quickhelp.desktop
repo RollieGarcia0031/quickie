@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Quick Help Center
+GenericName=Command Database
+Comment=Search and copy personal shell commands, notes, and links
+Exec=quickhelp
+Icon=quickhelp
+Terminal=false
+Categories=Utility;Development;
+StartupNotify=true
+StartupWMClass=Quick Help Center
+Keywords=shell;command;snippet;search;clipboard;

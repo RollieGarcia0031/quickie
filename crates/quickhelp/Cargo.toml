@@ -2,6 +2,12 @@
 name = "quickhelp"
 version = "0.1.0"
 edition = "2021"
+license = "MIT"
+description = "Personal command database with fuzzy search"
+repository = "https://github.com/RollieGarcia0031/quickie"
+readme = "../../README.md"
+categories = ["command-line-utilities", "desktop-environment"]
+keywords = ["shell", "command", "snippet", "search", "clipboard"]
 
 [[bin]]
 name = "quickhelp"

@@ -1,0 +1,3 @@
+version=4
+https://github.com/RollieGarcia0031/quickie/tags \
+  /RollieGarcia0031/quickie/archive/refs/tags/v([\d.]+).tar.gz

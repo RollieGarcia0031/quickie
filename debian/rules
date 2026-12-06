@@ -1,0 +1,28 @@
+#!/usr/bin/make -f
+
+# Use debhelper with cargo
+%:
+	dh $@ --buildsystem=cargo --with=cargo
+
+# Override the build to use release profile with optimizations
+override_dh_auto_build:
+	cargo build --release --locked -p quickhelp
+
+# Override the install to place binary in correct location
+override_dh_auto_install:
+	dh_auto_install
+	# The binary is installed by cargo to debian/quickhelp/usr/bin/
+	# No additional steps needed
+
+# Strip debug symbols from binary
+override_dh_strip:
+	dh_strip --dbg-package=quickhelp-dbg
+
+# Don't run tests during build (they run in CI separately)
+override_dh_auto_test:
+
+# Clean up cargo target directory
+override_dh_auto_clean:
+	dh_auto_clean
+	cargo clean --manifest-path Cargo.toml 2>/dev/null || true
+

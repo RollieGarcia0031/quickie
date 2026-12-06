@@ -1,0 +1,179 @@
+name: Build and Upload to Launchpad PPA
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version tag (e.g., v0.1.0)'
+        required: true
+        type: string
+      ubuntu_series:
+        description: 'Ubuntu series to build for'
+        required: false
+        default: 'jammy'
+        type: choice
+        options:
+          - jammy
+          - noble
+          - oracular
+
+permissions:
+  contents: read
+  id-token: write
+
+env:
+  CARGO_TERM_COLOR: always
+  DEB_BUILD_OPTIONS: parallel=$(nproc)
+  DEBIAN_FRONTEND: noninteractive
+
+jobs:
+  build-source-package:
+    name: Build source package for ${{ matrix.series }}
+    runs-on: ubuntu-${{ matrix.series }}
+    strategy:
+      matrix:
+        series: [jammy]
+        # Add more series as needed: noble, oracular
+      fail-fast: false
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # Need full history for version detection
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            debhelper \
+            devscripts \
+            dput \
+            cargo \
+            rustc \
+            libssl-dev \
+            libgtk-3-dev \
+            libwebkit2gtk-4.1-dev \
+            libayatana-appindicator3-dev \
+            libx11-dev \
+            libxkbcommon-dev \
+            libglib2.0-dev \
+            pkg-config \
+            libudev-dev \
+            gnupg
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rust-src
+
+      - name: Cache cargo registry
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-
+
+      - name: Determine version
+        id: version
+        run: |
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+            VERSION="${{ github.event.inputs.version }}"
+          else
+            VERSION="${GITHUB_REF#refs/tags/}"
+          fi
+          # Remove 'v' prefix if present
+          VERSION="${VERSION#v}"
+          echo "version=$VERSION" >> $GITHUB_OUTPUT
+
+      - name: Update debian/changelog
+        run: |
+          VERSION="${{ steps.version.outputs.version }}"
+          SERIES="${{ matrix.series }}"
+          dch -v "${VERSION}-1~${SERIES}1" -D "${SERIES}" \
+            "New upstream release ${VERSION}" \
+            --force-distribution
+
+      - name: Import GPG key
+        id: import_gpg
+        uses: crazy-max/ghaction-import-gpg@v6
+        with:
+          gpg_private_key: ${{ secrets.GPG_PRIVATE_KEY }}
+          passphrase: ${{ secrets.GPG_PASSPHRASE }}
+          git_user_signingkey: true
+          git_commit_gpgsign: true
+
+      - name: Build source package
+        run: |
+          dpkg-buildpackage -S -sa -k${{ steps.import_gpg.outputs.keyid }} \
+            -d -us -uc
+
+      - name: List built packages
+        run: |
+          ls -la ../*.dsc ../*.tar.* ../*.buildinfo ../*.changes 2>/dev/null || true
+
+      - name: Upload source package artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: source-package-${{ matrix.series }}
+          path: |
+            ../*.dsc
+            ../*.tar.*
+            ../*.buildinfo
+            ../*.changes
+          retention-days: 30
+
+  upload-to-ppa:
+    name: Upload to Launchpad PPA
+    needs: build-source-package
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    steps:
+      - name: Download source packages
+        uses: actions/download-artifact@v4
+        with:
+          pattern: source-package-*
+          path: artifacts
+          merge-multiple: true
+
+      - name: Install dput
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y dput
+
+      - name: Configure dput
+        run: |
+          cat > ~/.dput.cf << 'EOF'
+          [ppa]
+          fqdn = ppa.launchpad.net
+          method = ftp
+          incoming = ~rollie-garcia0031/ubuntu/quickie/
+          login = rollie-garcia0031
+          allow_unsigned_uploads = 0
+          EOF
+
+      - name: Import GPG key for dput
+        uses: crazy-max/ghaction-import-gpg@v6
+        with:
+          gpg_private_key: ${{ secrets.GPG_PRIVATE_KEY }}
+          passphrase: ${{ secrets.GPG_PASSPHRASE }}
+
+      - name: Upload to PPA
+        run: |
+          for changes in artifacts/*.changes; do
+            echo "Uploading $changes to PPA..."
+            dput ppa:rollie-garcia0031/quickie "$changes"
+          done
+
+      - name: Wait for build
+        run: |
+          echo "Packages uploaded to Launchpad PPA."
+          echo "Build status can be checked at:"
+          echo "https://launchpad.net/~rollie-garcia0031/+archive/ubuntu/quickie"
+
