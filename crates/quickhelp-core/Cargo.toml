@@ -2,6 +2,12 @@
 name = "quickhelp-core"
 version = "0.1.0"
 edition = "2021"
+license = "MIT"
+description = "Core logic for Quick Help Center"
+repository = "https://github.com/RollieGarcia0031/quickie"
+readme = "../../README.md"
+categories = ["command-line-utilities", "data-structures"]
+keywords = ["shell", "command", "snippet", "search", "fuzzy"]
 
 [lib]
 path = "src/lib.rs"

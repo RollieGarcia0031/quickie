@@ -4,9 +4,17 @@ Quick Help Center is a small, cross-platform desktop popup for searching a perso
 
 ## Install
 
-Download the executable for your operating system from the [GitHub Releases](https://github.com/RollieGarcia0031/quickie/releases) page and keep it somewhere permanent. The release provides Linux x86_64, Windows x86_64, and universal macOS (Apple silicon and Intel) builds. There is no installer; the first launch creates an empty database when one is not already present.
+### Ubuntu / Debian (via Launchpad PPA)
 
-### Linux
+```bash
+sudo add-apt-repository ppa:rollie-garcia0031/quickie
+sudo apt update
+sudo apt install quickhelp
+```
+
+### Linux (manual)
+
+Download the executable for your operating system from the [GitHub Releases](https://github.com/RollieGarcia0031/quickie/releases) page and keep it somewhere permanent. The release provides Linux x86_64, Windows x86_64, and universal macOS (Apple silicon and Intel) builds. There is no installer; the first launch creates an empty database when one is not already present.
 
 Make the downloaded executable available at a stable path, for example:
 
@@ -100,6 +108,21 @@ python3 tools/spec_check.py golden
 cargo build --release -p quickhelp
 ```
 
+### Building a Debian package
+
+To build a Debian source package locally (requires debhelper, cargo, rustc, and build dependencies):
+
+```sh
+sudo apt install debhelper devscripts cargo rustc \
+  libssl-dev libgtk-3-dev libwebkit2gtk-4.1-dev \
+  libayatana-appindicator3-dev libx11-dev libxkbcommon-dev \
+  libglib2.0-dev pkg-config libudev-dev
+
+dpkg-buildpackage -S -sa
+```
+
 ## Releases
 
 Pushing a version tag such as `v1.0.0` builds platform binaries and publishes them with SHA-256 checksums to a GitHub Release. The **Release** workflow can also be run manually with `workflow_dispatch`; it builds the same three platform artifacts and exposes them as workflow artifacts without publishing a release.
+
+The same tag push also triggers the **Build and Upload to Launchpad PPA** workflow, which builds source packages for Ubuntu and uploads them to the PPA at `ppa:rollie-garcia0031/quickie`.

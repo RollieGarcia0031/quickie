@@ -1,0 +1,7 @@
+quickhelp (0.1.0-1~jammy1) jammy; urgency=medium
+
+  * Initial release (Closes: #XXXXX)
+  * Personal command database with fuzzy search
+  * Cross-platform desktop popup for shell commands, notes, and links
+
+ -- Rollie Garcia <rollie.garcia0031@gmail.com>  Sun, 06 Dec 2026 10:00:00 +0800

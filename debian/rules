@@ -1,0 +1,20 @@
+#!/usr/bin/make -f
+
+export CARGO_HOME = $(CURDIR)/debian/cargo_home
+CARGO_FLAGS = --release --locked --frozen --offline -p quickhelp \
+  --config 'source.crates-io.replace-with="vendored-sources"' \
+  --config 'source.vendored-sources.directory="vendor"'
+
+%:
+	dh $@
+
+override_dh_auto_build:
+	cargo build $(CARGO_FLAGS)
+
+override_dh_auto_install:
+	install -Dm755 target/release/quickhelp debian/quickhelp/usr/bin/quickhelp
+
+override_dh_auto_test:
+
+override_dh_auto_clean:
+	rm -rf target debian/cargo_home

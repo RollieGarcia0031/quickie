@@ -1,0 +1,140 @@
+name: Build and Upload to Launchpad PPA
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version tag (e.g., v0.1.0)'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  DEBIAN_FRONTEND: noninteractive
+
+jobs:
+  build-source-package:
+    name: Build source package for ${{ matrix.series }}
+    runs-on: ubuntu-22.04
+    strategy:
+      matrix:
+        series: [jammy, noble]
+      fail-fast: false
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y debhelper devscripts dput gnupg
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Vendor Rust dependencies
+        run: |
+          cargo vendor --locked vendor > /dev/null
+          python3 - <<'EOF'
+          import glob, json
+          for p in glob.glob('vendor/*/.cargo-checksum.json'):
+              d = json.load(open(p))
+              d['files'] = {}
+              json.dump(d, open(p, 'w'))
+          EOF
+          du -sh vendor
+
+      - name: Determine version
+        id: version
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_VERSION: ${{ github.event.inputs.version }}
+        run: |
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            VERSION="$INPUT_VERSION"
+          else
+            VERSION="${GITHUB_REF#refs/tags/}"
+          fi
+          VERSION="${VERSION#v}"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Import GPG key
+        id: import_gpg
+        uses: crazy-max/ghaction-import-gpg@v6
+        with:
+          gpg_private_key: ${{ secrets.GPG_PRIVATE_KEY }}
+          passphrase: ${{ secrets.GPG_PASSPHRASE }}
+
+      - name: Update debian/changelog
+        env:
+          DEBFULLNAME: ${{ steps.import_gpg.outputs.name }}
+          DEBEMAIL: ${{ steps.import_gpg.outputs.email }}
+          VERSION: ${{ steps.version.outputs.version }}
+          SERIES: ${{ matrix.series }}
+        run: |
+          # Native package: no Debian revision (no "-1")
+          dch -v "${VERSION}~${SERIES}1" -D "${SERIES}" \
+            "New upstream release ${VERSION}" \
+            --force-distribution
+
+      - name: Build signed source package
+        env:
+          KEYID: ${{ steps.import_gpg.outputs.fingerprint }}
+        run: |
+          dpkg-buildpackage -S -sa -d -k"$KEYID"
+
+      - name: Collect built packages
+        run: |
+          mkdir -p dist
+          cp ../*.dsc ../*.tar.* ../*.buildinfo ../*.changes dist/
+          ls -la dist
+
+      - name: Upload source package artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: source-package-${{ matrix.series }}
+          path: dist/
+          retention-days: 30
+
+  upload-to-ppa:
+    name: Upload to Launchpad PPA
+    needs: build-source-package
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    timeout-minutes: 15
+    steps:
+      - name: Download source packages
+        uses: actions/download-artifact@v4
+        with:
+          pattern: source-package-*
+          path: artifacts
+          merge-multiple: true
+
+      - name: Install dput
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y dput
+
+      - name: Import GPG key for dput
+        uses: crazy-max/ghaction-import-gpg@v6
+        with:
+          gpg_private_key: ${{ secrets.GPG_PRIVATE_KEY }}
+          passphrase: ${{ secrets.GPG_PASSPHRASE }}
+
+      - name: Upload to PPA
+        run: |
+          for changes in artifacts/*.changes; do
+            echo "Uploading $changes to PPA..."
+            dput ppa:rollie-garcia0031/quickie "$changes"
+          done
+
+      - name: Done
+        run: |
+          echo "Build status: https://launchpad.net/~rollie-garcia0031/+archive/ubuntu/quickie"

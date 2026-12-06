@@ -1,0 +1,6 @@
+[ppa]
+fqdn = ppa.launchpad.net
+method = ftp
+incoming = ~rollie-garcia0031/ubuntu/quickie/
+login = rollie-garcia0031
+allow_unsigned_uploads = 0
