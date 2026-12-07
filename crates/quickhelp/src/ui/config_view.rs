@@ -584,11 +584,7 @@ fn show_commands(ui: &mut egui::Ui, state: &mut ConfigState, category: &str) {
                                 ui.with_layout(
                                     egui::Layout::right_to_left(egui::Align::Center),
                                     |ui| {
-                                        widgets::kind_badge(
-                                            ui,
-                                            command.kind.is_url(),
-                                            if command.kind.is_url() { "URL" } else { "CLI" },
-                                        );
+                                        widgets::kind_badge(ui, command.kind);
                                     },
                                 );
                             });
@@ -776,6 +772,7 @@ fn show_editor(ui: &mut egui::Ui, state: &mut ConfigState, category: &str, index
                                 Kind::Url,
                                 "Web Link (URL)",
                             );
+                            ui.selectable_value(&mut editor.draft.kind, Kind::Prompt, "AI Prompt");
                         });
                 });
                 ui.add_space(6.0);
@@ -854,10 +851,10 @@ fn show_editor(ui: &mut egui::Ui, state: &mut ConfigState, category: &str, index
 }
 
 fn kind_label(kind: Kind) -> &'static str {
-    if kind.is_url() {
-        "Web Link (URL)"
-    } else {
-        "Shell Command"
+    match kind {
+        Kind::Url => "Web Link (URL)",
+        Kind::Prompt => "AI Prompt",
+        _ => "Shell Command",
     }
 }
 

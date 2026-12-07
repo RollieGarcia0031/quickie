@@ -21,7 +21,7 @@ const KNOWN_KEYS: [&str; 8] = [
     "tags",
 ];
 
-/// Whether an entry holds a shell command or a web link.
+/// Whether an entry holds a shell command, a web link, or an AI prompt.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum Kind {
     /// A shell command or snippet.
@@ -29,6 +29,8 @@ pub enum Kind {
     Command,
     /// A web link, stored in [`Command::command`].
     Url,
+    /// An AI system prompt, stored in [`Command::command`].
+    Prompt,
 }
 
 impl Kind {
@@ -37,11 +39,17 @@ impl Kind {
         matches!(self, Kind::Url)
     }
 
+    /// Returns `true` for [`Kind::Prompt`].
+    pub fn is_prompt(self) -> bool {
+        matches!(self, Kind::Prompt)
+    }
+
     /// The text stored under the `kind` key; `"command"` is the default and is not written.
     pub fn as_str(self) -> &'static str {
         match self {
             Kind::Command => "command",
             Kind::Url => "url",
+            Kind::Prompt => "prompt",
         }
     }
 }
@@ -197,8 +205,11 @@ impl Command {
             }
         };
 
-        let kind = if as_text(object.get("kind"), "command").trim().to_lowercase() == "url" {
+        let kind_text = as_text(object.get("kind"), "command").trim().to_lowercase();
+        let kind = if kind_text == "url" {
             Kind::Url
+        } else if kind_text == "prompt" {
+            Kind::Prompt
         } else {
             Kind::Command
         };
@@ -249,7 +260,7 @@ impl Command {
         out.insert("command".to_string(), Value::String(self.command.clone()));
         out.insert("notes".to_string(), Value::String(self.notes.clone()));
 
-        if self.kind.is_url() {
+        if self.kind.is_url() || self.kind.is_prompt() {
             out.insert(
                 "kind".to_string(),
                 Value::String(self.kind.as_str().to_string()),

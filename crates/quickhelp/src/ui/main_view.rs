@@ -617,11 +617,7 @@ fn entry_row(
                         ui.label(RichText::new(&cmd.title).strong().color(title_color));
                     }
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        widgets::kind_badge(
-                            ui,
-                            cmd.kind.is_url(),
-                            if cmd.kind.is_url() { "URL" } else { "CLI" },
-                        );
+                        widgets::kind_badge(ui, cmd.kind);
                     });
                 });
                 let snippet = widgets::snippet(&cmd.command);

@@ -31,12 +31,7 @@ pub fn show(
                         widgets::chip(ui, &cmd.category);
                         widgets::kind_badge(
                             ui,
-                            cmd.kind.is_url(),
-                            if cmd.kind.is_url() {
-                                "Web Link"
-                            } else {
-                                "CLI Command"
-                            },
+                            cmd.kind,
                         );
                         for kw in &cmd.keywords {
                             widgets::chip(ui, &format!("#{kw}"));
