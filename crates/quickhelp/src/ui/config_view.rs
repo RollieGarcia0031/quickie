@@ -281,10 +281,11 @@ pub fn show(ui: &mut egui::Ui, state: &mut ConfigState) -> (Vec<Action>, Option<
     let mut config_action = None;
 
     // Keyboard input
-    let (up, down, alt_left) = ui.input_mut(|i| {
+    let (up, down, enter, alt_left) = ui.input_mut(|i| {
         (
             i.key_pressed(egui::Key::ArrowUp),
             i.key_pressed(egui::Key::ArrowDown),
+            i.key_pressed(egui::Key::Enter),
             state.modal.is_none() && i.consume_key(egui::Modifiers::ALT, egui::Key::ArrowLeft),
         )
     });
@@ -300,6 +301,23 @@ pub fn show(ui: &mut egui::Ui, state: &mut ConfigState) -> (Vec<Action>, Option<
         match &state.page {
             Page::Categories => state.move_category_selection_down(),
             Page::Commands { .. } => state.move_command_selection_down(),
+            Page::Editor { .. } | Page::Settings => {}
+        }
+    }
+    if enter && state.modal.is_none() {
+        match &state.page {
+            Page::Categories => {
+                if let Some(idx) = state.selected_index() {
+                    if let Some(name) = state.db.categories.get(idx).cloned() {
+                        state.open_commands(name);
+                    }
+                }
+            }
+            Page::Commands { category } => {
+                if let Some(index) = state.selected_command {
+                    state.open_editor(category.clone(), index, false);
+                }
+            }
             Page::Editor { .. } | Page::Settings => {}
         }
     }
@@ -322,7 +340,6 @@ pub fn show(ui: &mut egui::Ui, state: &mut ConfigState) -> (Vec<Action>, Option<
             }
         }
     }
-
     egui::Panel::top("config_header")
         .frame(theme::bar_frame(ui.style()))
         .show(ui, |ui| {
