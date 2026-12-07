@@ -98,7 +98,6 @@ enum Mode {
 
 /// Shared application state.
 pub struct App {
-    started: Instant,
     settings_path: PathBuf,
     settings: Settings,
     settings_notice: Option<String>,
@@ -110,9 +109,6 @@ pub struct App {
     db: CommandDatabase,
     search_index: SearchIndex,
     mode: Mode,
-    exit_after_first_frame: bool,
-    first_paint_confirmed: bool,
-    window_level_applied: bool,
     copied_at: Option<Instant>,
     copied_text: Option<String>,
     pending_actions: Vec<Action>,
@@ -123,7 +119,6 @@ pub struct App {
 
 impl App {
     pub fn new(
-        started: Instant,
         paths: AppPaths,
         settings_load: SettingsLoad,
         data_source: Source,
@@ -137,7 +132,6 @@ impl App {
         } = paths;
         let store = CommandStore::new(&data_path);
         let mut app = Self {
-            started,
             settings_path,
             settings: settings_load.settings,
             settings_notice: settings_load.notice,
@@ -149,11 +143,6 @@ impl App {
             db: CommandDatabase::empty(),
             search_index: SearchIndex::new(&[]),
             mode: Mode::Main(main_view::MainViewState::default()),
-            exit_after_first_frame: std::env::var("QUICK_HELP_EXIT_AFTER_FIRST_FRAME")
-                .map(|v| v == "1")
-                .unwrap_or(false),
-            first_paint_confirmed: false,
-            window_level_applied: false,
             copied_at: None,
             copied_text: None,
             pending_actions: Vec::new(),
@@ -731,27 +720,6 @@ impl App {
         }
     }
 
-    fn handle_first_frame(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
-        if !self.window_level_applied {
-            self.window_level_applied = true;
-            ctx.send_viewport_cmd(egui::ViewportCommand::WindowLevel(
-                egui::viewport::WindowLevel::AlwaysOnTop,
-            ));
-        }
-
-        if self.exit_after_first_frame {
-            if frame.info().cpu_usage.is_none() {
-                ctx.request_repaint();
-            } else if !self.first_paint_confirmed {
-                self.first_paint_confirmed = true;
-                eprintln!(
-                    "first_frame_ms={}",
-                    self.started.elapsed().as_secs_f64() * 1000.0
-                );
-                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
-            }
-        }
-    }
 
     fn copied_feedback_active(&self) -> bool {
         self.copied_at
@@ -779,10 +747,9 @@ impl eframe::App for App {
         self.maybe_spawn_linux_clipboard_holder();
     }
 
-    fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
+    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         crate::ui::theme::apply(&ctx, self.settings.theme);
-        self.handle_first_frame(&ctx, frame);
         if self.copied_feedback_active() {
             ctx.request_repaint_after(std::time::Duration::from_millis(100));
         }
@@ -884,7 +851,6 @@ mod tests {
         let default_path = dir.path("default/commands.json");
         let settings_path = dir.path("config/settings.json");
         let app = App::new(
-            Instant::now(),
             AppPaths {
                 settings: settings_path,
                 default_data: default_path.clone(),
@@ -909,7 +875,6 @@ mod tests {
         let settings_path = dir.path("config/settings.json");
         settings.save(&settings_path).expect("settings");
         let app = App::new(
-            Instant::now(),
             AppPaths {
                 settings: settings_path.clone(),
                 default_data: dir.path("default/commands.json"),
@@ -1122,7 +1087,6 @@ mod tests {
         settings.save(&settings_path).unwrap();
 
         let mut app = App::new(
-            Instant::now(),
             AppPaths {
                 settings: settings_path.clone(),
                 default_data: default_path.clone(),
