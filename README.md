@@ -64,6 +64,32 @@ The database is a human-readable UTF-8 JSON file named `commands.json`. Settings
 
 The default database contains a category registry and a list of command objects. An entry can include `category`, `title`, `description`, `command`, `notes`, and `keywords`; links can use `"kind": "url"`. Unknown fields are preserved when entries are edited and saved. `golden/sample_commands.json` is a complete sample database.
 
+### Process (multi-step) entries
+
+An entry with `"kind": "process"` contains a `steps` array. Each step has a `kind` (`"command"` or `"text"`) and `text`:
+
+```json
+{
+  "category": "Git",
+  "title": "Release a patch",
+  "description": "Tag and push a new patch version",
+  "command": "",
+  "notes": "",
+  "kind": "process",
+  "steps": [
+    { "kind": "command", "text": "git fetch --all" },
+    { "kind": "text",    "text": "Check the log looks clean before tagging." },
+    { "kind": "command", "text": "git tag -a v1.2.3 -m \"v1.2.3\"" },
+    { "kind": "command", "text": "git push origin v1.2.3" }
+  ],
+  "keywords": ["git", "release", "tag", "patch"]
+}
+```
+
+- **Enter / Copy** on a process entry copies all *command* steps joined by newlines (text steps are skipped).
+- The detail pane shows a numbered list with per-step copy buttons for commands and a `Copy All Commands` button.
+- In Configure, choose **Process (multi-step)** as the type to add or reorder steps.
+
 Use **Configure → Settings → Choose location…** to select a different database file, **Reveal in file manager** to open its containing folder, or **Reset to default** to return to the platform path. When changing locations, the app asks whether to move or copy the current data, start empty, use an existing file, or explicitly overwrite an existing file.
 
 Going back from a category always keeps that category selected on the overview. The Settings page also has a **Remember the last viewed category between launches** checkbox (off by default); when enabled, the category you last opened is selected again the next time Quick Help starts. The choice and the category name are stored as `remember_last_category` and `last_category` in `settings.json`.

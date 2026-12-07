@@ -10,7 +10,7 @@ pub const DEFAULT_CATEGORY: &str = "Uncategorized";
 pub const DEFAULT_TITLE: &str = "Untitled";
 
 /// Keys that describe an entry. Any other key is kept in [`Command::extra`].
-const KNOWN_KEYS: [&str; 8] = [
+const KNOWN_KEYS: [&str; 9] = [
     "category",
     "title",
     "description",
@@ -19,9 +19,10 @@ const KNOWN_KEYS: [&str; 8] = [
     "kind",
     "keywords",
     "tags",
+    "steps",
 ];
 
-/// Whether an entry holds a shell command, a web link, or an AI prompt.
+/// Whether an entry holds a shell command, a web link, an AI prompt, or a multi-step process.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum Kind {
     /// A shell command or snippet.
@@ -31,6 +32,8 @@ pub enum Kind {
     Url,
     /// An AI system prompt, stored in [`Command::command`].
     Prompt,
+    /// A multi-step process, stored in [`Command::steps`].
+    Process,
 }
 
 impl Kind {
@@ -44,12 +47,65 @@ impl Kind {
         matches!(self, Kind::Prompt)
     }
 
+    /// Returns `true` for [`Kind::Process`].
+    pub fn is_process(self) -> bool {
+        matches!(self, Kind::Process)
+    }
+
     /// The text stored under the `kind` key; `"command"` is the default and is not written.
     pub fn as_str(self) -> &'static str {
         match self {
             Kind::Command => "command",
             Kind::Url => "url",
             Kind::Prompt => "prompt",
+            Kind::Process => "process",
+        }
+    }
+}
+
+/// The type of a single step in a process.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum StepKind {
+    /// A shell command step.
+    #[default]
+    Command,
+    /// A text/instruction step.
+    Text,
+}
+
+impl StepKind {
+    /// The text stored under the `kind` key for a step.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            StepKind::Command => "command",
+            StepKind::Text => "text",
+        }
+    }
+}
+
+/// A single step in a multi-step process.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Step {
+    /// The kind of this step (command or text).
+    pub kind: StepKind,
+    /// The text content of this step.
+    pub text: String,
+}
+
+impl Step {
+    /// Creates a new command step.
+    pub fn command(text: String) -> Self {
+        Self {
+            kind: StepKind::Command,
+            text,
+        }
+    }
+
+    /// Creates a new text step.
+    pub fn text(text: String) -> Self {
+        Self {
+            kind: StepKind::Text,
+            text,
         }
     }
 }
@@ -62,11 +118,14 @@ pub struct Command {
     /// Never empty after normalization; defaults to `"Uncategorized"`.
     pub category: String,
     pub description: String,
-    /// Shell command, or the URL for [`Kind::Url`] entries.
+    /// Shell command, or the URL for [`Kind::Url`] entries, or the prompt for [`Kind::Prompt`] entries.
+    /// For [`Kind::Process`] entries this is unused and should be empty.
     pub command: String,
     pub notes: String,
     pub kind: Kind,
     pub keywords: Vec<String>,
+    /// Steps for a multi-step process entry.
+    pub steps: Vec<Step>,
     /// Unknown keys, in the order they appeared in the file, values untouched.
     pub extra: Map<String, Value>,
 }
@@ -90,12 +149,14 @@ pub fn normalize_name(name: &str) -> String {
 ///
 /// `tags` is not stored as one string, so [`SearchFields::tags`] joins the
 /// keywords only when a caller needs the combined haystack.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SearchFields<'a> {
     pub title: &'a str,
     pub category: &'a str,
     pub description: &'a str,
-    pub command: &'a str,
+    /// For regular entries this is a reference to `Command::command`.
+    /// For process entries this is an owned String containing joined command steps.
+    pub command: Cow<'a, str>,
     pub notes: &'a str,
     pub keywords: &'a [String],
 }
@@ -107,6 +168,8 @@ impl SearchFields<'_> {
     }
 }
 
+use std::borrow::Cow;
+
 /// Raw editor buffers for one entry, before normalization.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EntryDraft {
@@ -117,6 +180,8 @@ pub struct EntryDraft {
     /// Keywords exactly as typed: one comma-separated line.
     pub keywords: String,
     pub kind: Kind,
+    /// Steps for a process entry.
+    pub steps: Vec<Step>,
 }
 
 impl EntryDraft {
@@ -129,6 +194,7 @@ impl EntryDraft {
             notes: command.notes.clone(),
             keywords: command.keywords.join(", "),
             kind: command.kind,
+            steps: command.steps.clone(),
         }
     }
 }
@@ -157,6 +223,20 @@ pub fn commit_entry(entry: &mut Command, draft: &EntryDraft) {
 
     entry.kind = draft.kind;
     entry.keywords = parse_keywords(&draft.keywords);
+
+    // Normalize steps: trim each, drop empty.
+    entry.steps = draft
+        .steps
+        .iter()
+        .map(|s| {
+            let trimmed = s.text.trim().to_string();
+            Step {
+                kind: s.kind,
+                text: trimmed,
+            }
+        })
+        .filter(|s| !s.text.is_empty())
+        .collect();
 }
 
 /// Splits a comma-separated keyword buffer, dropping empties and case duplicates.
@@ -206,15 +286,25 @@ impl Command {
         };
 
         let kind_text = as_text(object.get("kind"), "command").trim().to_lowercase();
-        let kind = if kind_text == "url" {
+        let mut kind = if kind_text == "url" {
             Kind::Url
         } else if kind_text == "prompt" {
             Kind::Prompt
+        } else if kind_text == "process" {
+            Kind::Process
         } else {
             Kind::Command
         };
 
         let keywords = merge_keywords(object.get("keywords"), object.get("tags"));
+
+        // Load steps array
+        let steps = load_steps(object.get("steps"));
+
+        // If no explicit kind but steps exist, infer Process
+        if kind_text == "command" && !steps.is_empty() {
+            kind = Kind::Process;
+        }
 
         let extra = object
             .iter()
@@ -230,6 +320,7 @@ impl Command {
             notes: as_text(object.get("notes"), ""),
             kind,
             keywords,
+            steps,
             extra,
         })
     }
@@ -260,7 +351,7 @@ impl Command {
         out.insert("command".to_string(), Value::String(self.command.clone()));
         out.insert("notes".to_string(), Value::String(self.notes.clone()));
 
-        if self.kind.is_url() || self.kind.is_prompt() {
+        if self.kind.is_url() || self.kind.is_prompt() || self.kind.is_process() {
             out.insert(
                 "kind".to_string(),
                 Value::String(self.kind.as_str().to_string()),
@@ -271,6 +362,26 @@ impl Command {
             out.insert(
                 "keywords".to_string(),
                 Value::Array(self.keywords.iter().cloned().map(Value::String).collect()),
+            );
+        }
+
+        if !self.steps.is_empty() {
+            out.insert(
+                "steps".to_string(),
+                Value::Array(
+                    self.steps
+                        .iter()
+                        .map(|step| {
+                            let mut obj = Map::new();
+                            obj.insert(
+                                "kind".to_string(),
+                                Value::String(step.kind.as_str().to_string()),
+                            );
+                            obj.insert("text".to_string(), Value::String(step.text.clone()));
+                            Value::Object(obj)
+                        })
+                        .collect(),
+                ),
             );
         }
 
@@ -285,13 +396,77 @@ impl Command {
 
     /// The fields search looks at, in the order of the ranking weights.
     pub fn search_fields(&self) -> SearchFields<'_> {
+        // For process entries, fold step text into the command field for searching
+        let command: Cow<'_, str> = if self.kind.is_process() {
+            let joined = self
+                .steps
+                .iter()
+                .filter(|s| s.kind == StepKind::Command)
+                .map(|s| s.text.as_str())
+                .collect::<Vec<_>>()
+                .join("\n");
+            Cow::Owned(joined)
+        } else {
+            Cow::Borrowed(&self.command)
+        };
+
         SearchFields {
             title: &self.title,
             category: &self.category,
             description: &self.description,
-            command: &self.command,
+            command,
             notes: &self.notes,
             keywords: &self.keywords,
+        }
+    }
+}
+
+/// Loads steps from a JSON value with tolerant coercions.
+fn load_steps(value: Option<&Value>) -> Vec<Step> {
+    let Some(value) = value else {
+        return Vec::new();
+    };
+
+    match value {
+        Value::Array(items) => items.iter().filter_map(load_step).collect(),
+        // Non-array value: treat as a single command step
+        _ => load_step(value).into_iter().collect(),
+    }
+}
+
+/// Loads a single step from a JSON value.
+fn load_step(value: &Value) -> Option<Step> {
+    match value {
+        Value::String(text) => {
+            let trimmed = text.trim();
+            if trimmed.is_empty() {
+                None
+            } else {
+                Some(Step::command(trimmed.to_string()))
+            }
+        }
+        Value::Object(obj) => {
+            let kind_text = as_text(obj.get("kind"), "command").trim().to_lowercase();
+            let kind = if kind_text == "text" {
+                StepKind::Text
+            } else {
+                StepKind::Command
+            };
+            let text = as_text(obj.get("text"), "").trim().to_string();
+            if text.is_empty() {
+                None
+            } else {
+                Some(Step { kind, text })
+            }
+        }
+        // Other types (number, bool, etc.): coerce to text and treat as command
+        _ => {
+            let text = as_text(Some(value), "").trim().to_string();
+            if text.is_empty() {
+                None
+            } else {
+                Some(Step::command(text))
+            }
         }
     }
 }

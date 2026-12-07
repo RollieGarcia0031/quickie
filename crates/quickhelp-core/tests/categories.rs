@@ -452,6 +452,7 @@ fn edited_entry_with_unknown_keys_survives_save_and_load() {
         notes: " old notes ".to_string(),
         kind: Kind::Command,
         keywords: vec!["one".to_string()],
+        steps: Vec::new(),
         extra: serde_json::Map::from_iter([(
             "x_custom".to_string(),
             serde_json::json!({"keep": true}),
@@ -464,6 +465,7 @@ fn edited_entry_with_unknown_keys_survives_save_and_load() {
         notes: " new notes ".to_string(),
         keywords: "a, A, b,,".to_string(),
         kind: Kind::Url,
+        steps: Vec::new(),
     };
 
     commit_entry(&mut command, &draft);

@@ -20,6 +20,7 @@ pub enum Action {
     AdoptionUseExisting(PathBuf),
     AdoptionStartFresh,
     CopyCommand(usize),
+    CopyCommandStep(String),
     CopySelected,
     OpenSelected,
     CategoryOpened(String),
@@ -249,6 +250,9 @@ impl App {
             Action::CopyCommand(index) => {
                 self.copy_command(index, ctx);
             }
+            Action::CopyCommandStep(text) => {
+                self.copy_text(text, ctx);
+            }
             Action::CopySelected => {
                 if let Mode::Main(state) = &self.mode {
                     if let Some(index) = state.selected_entry_index() {
@@ -348,10 +352,29 @@ impl App {
         let Some(cmd) = self.db.commands.get(index) else {
             return;
         };
-        if cmd.command.is_empty() {
-            return;
+        if cmd.kind.is_process() {
+            // For process entries, copy all command steps joined by newlines
+            let command_steps: Vec<String> = cmd
+                .steps
+                .iter()
+                .filter(|s| s.kind == quickhelp_core::StepKind::Command)
+                .map(|s| s.text.clone())
+                .collect();
+            let text = command_steps.join("\n");
+            if text.is_empty() {
+                return;
+            }
+            self.copy_text(text, ctx);
+        } else {
+            if cmd.command.is_empty() {
+                return;
+            }
+            let text = cmd.command.clone();
+            self.copy_text(text, ctx);
         }
-        let text = cmd.command.clone();
+    }
+
+    fn copy_text(&mut self, text: String, ctx: &egui::Context) {
         let arboard_result = crate::clipboard::set_text(&text);
         // Always keep egui's window-backed clipboard path as a fallback.
         ctx.copy_text(text.clone());

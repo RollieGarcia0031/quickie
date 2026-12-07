@@ -96,6 +96,12 @@ pub fn kind_badge(ui: &mut egui::Ui, kind: quickhelp_core::Kind) {
             theme::palette().badge_prompt_text,
             "AI Prompt",
         ),
+        quickhelp_core::Kind::Process => (
+            theme::palette().badge_process_bg,
+            theme::palette().badge_process_border,
+            theme::palette().badge_process_text,
+            "Process",
+        ),
         _ => (
             theme::palette().badge_cli_bg,
             theme::palette().badge_cli_border,
@@ -104,6 +110,23 @@ pub fn kind_badge(ui: &mut egui::Ui, kind: quickhelp_core::Kind) {
         ),
     };
     pill(ui, label, bg, border, fg);
+}
+
+/// Returns a single-line snippet for a process entry (first command step, or first text step).
+pub fn process_snippet(steps: &[quickhelp_core::Step]) -> String {
+    // Prefer the first command step.
+    for step in steps {
+        if step.kind == quickhelp_core::StepKind::Command && !step.text.is_empty() {
+            return snippet(&step.text);
+        }
+    }
+    // Fall back to the first text step.
+    for step in steps {
+        if step.kind == quickhelp_core::StepKind::Text && !step.text.is_empty() {
+            return snippet(&step.text);
+        }
+    }
+    String::new()
 }
 
 /// Renders a subtle elevated chip for categories, tags, or keyboard shortcuts.

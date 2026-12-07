@@ -116,6 +116,7 @@ pub(crate) fn regex_score(fields: SearchFields<'_>, pattern: &Regex, query: &Que
     let tags = fields.tags();
     let mut field_total = 0.0;
     let mut title_matched = false;
+    let command_str: &str = &fields.command;
     for (matched, weight, is_title) in [
         (pattern.is_match(fields.title), TITLE_WEIGHT, true),
         (pattern.is_match(&tags), TAGS_WEIGHT, false),
@@ -125,7 +126,7 @@ pub(crate) fn regex_score(fields: SearchFields<'_>, pattern: &Regex, query: &Que
             DESCRIPTION_WEIGHT,
             false,
         ),
-        (pattern.is_match(fields.command), COMMAND_WEIGHT, false),
+        (pattern.is_match(command_str), COMMAND_WEIGHT, false),
         (pattern.is_match(fields.notes), NOTES_WEIGHT, false),
     ] {
         if matched {

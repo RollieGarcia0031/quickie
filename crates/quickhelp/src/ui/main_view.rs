@@ -3,7 +3,7 @@
 use eframe::egui::{self, FontId, Key, Margin, RichText};
 
 use quickhelp_core::categories::{commands_in, count_commands};
-use quickhelp_core::{parse_query, ranked_groups, CommandDatabase, Query, SearchIndex};
+use quickhelp_core::{parse_query, ranked_groups, CommandDatabase, Query, SearchIndex, StepKind};
 
 use crate::app::Action;
 use crate::ui::{detail, theme, widgets};
@@ -311,6 +311,17 @@ pub fn show(
                                     cmd.kind.is_url() && cmd.command.trim().is_empty();
                                 if is_url_empty {
                                     actions.push(Action::OpenSelected);
+                                } else if cmd.kind.is_process() {
+                                    // For process entries, copy all command steps
+                                    let command_steps: Vec<String> = cmd
+                                        .steps
+                                        .iter()
+                                        .filter(|s| s.kind == StepKind::Command)
+                                        .map(|s| s.text.clone())
+                                        .collect();
+                                    if !command_steps.is_empty() {
+                                        actions.push(Action::CopyCommand(entry_idx));
+                                    }
                                 } else if !cmd.command.is_empty() {
                                     actions.push(Action::CopyCommand(entry_idx));
                                 }
@@ -594,6 +605,12 @@ fn entry_row(
     } else {
         theme::palette().text_secondary
     };
+    // For process entries, use the first command step as snippet
+    let snippet = if cmd.kind.is_process() {
+        widgets::process_snippet(&cmd.steps)
+    } else {
+        widgets::snippet(&cmd.command)
+    };
     widgets::interactive_row(
         ui,
         ui.make_persistent_id(("entry_click", row_idx)),
@@ -620,7 +637,6 @@ fn entry_row(
                         widgets::kind_badge(ui, cmd.kind);
                     });
                 });
-                let snippet = widgets::snippet(&cmd.command);
                 if !snippet.is_empty() {
                     if searching && !query.is_empty() {
                         let job = widgets::highlighted_job(
