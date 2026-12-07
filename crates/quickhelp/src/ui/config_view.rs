@@ -186,6 +186,87 @@ impl ConfigState {
             .and_then(|position| visible.get(position).copied());
         self.scroll_selected_into_view = true;
     }
+    /// Move category selection up by one.
+    fn move_category_selection_up(&mut self) {
+        if let Some(idx) = self.selected_index() {
+            if idx > 0 {
+                self.selected_category = self.db.categories.get(idx - 1).cloned();
+                self.scroll_selected_into_view = true;
+            }
+        } else if !self.db.categories.is_empty() {
+            self.selected_category = self.db.categories.last().cloned();
+            self.scroll_selected_into_view = true;
+        }
+    }
+
+    /// Move category selection down by one.
+    fn move_category_selection_down(&mut self) {
+        if let Some(idx) = self.selected_index() {
+            if idx + 1 < self.db.categories.len() {
+                self.selected_category = self.db.categories.get(idx + 1).cloned();
+                self.scroll_selected_into_view = true;
+            }
+        } else if !self.db.categories.is_empty() {
+            self.selected_category = self.db.categories.first().cloned();
+            self.scroll_selected_into_view = true;
+        }
+    }
+
+    /// Move command selection up by one within the current category.
+    fn move_command_selection_up(&mut self) {
+        if let Page::Commands { category } = &self.page.clone() {
+            let visible = commands_in(&self.db.commands, category);
+            if visible.is_empty() {
+                return;
+            }
+            let current_pos = self
+                .selected_command
+                .and_then(|selected| visible.iter().position(|&index| index == selected));
+            let next_pos = match current_pos {
+                Some(pos) if pos > 0 => pos - 1,
+                Some(_) => 0,
+                None => visible.len() - 1,
+            };
+            self.selected_command = visible.get(next_pos).copied();
+            self.scroll_selected_into_view = true;
+        }
+    }
+
+    /// Move command selection down by one within the current category.
+    fn move_command_selection_down(&mut self) {
+        if let Page::Commands { category } = &self.page.clone() {
+            let visible = commands_in(&self.db.commands, category);
+            if visible.is_empty() {
+                return;
+            }
+            let current_pos = self
+                .selected_command
+                .and_then(|selected| visible.iter().position(|&index| index == selected));
+            let next_pos = match current_pos {
+                Some(pos) if pos + 1 < visible.len() => pos + 1,
+                Some(_) => visible.len() - 1,
+                None => 0,
+            };
+            self.selected_command = visible.get(next_pos).copied();
+            self.scroll_selected_into_view = true;
+        }
+    }
+
+    /// Handle Alt+Left (go back) in configure view.
+    /// Returns true if the navigation was handled.
+    fn handle_alt_left(&mut self) -> bool {
+        match &self.page {
+            Page::Commands { .. } | Page::Editor { .. } | Page::Settings => {
+                // If in editor, commit first
+                if matches!(self.page, Page::Editor { .. }) {
+                    self.leave_editor();
+                }
+                self.page = Page::Categories;
+                true
+            }
+            Page::Categories => false,
+        }
+    }
 }
 
 /// Actions emitted by configure view.
@@ -198,6 +279,33 @@ pub enum ConfigAction {
 pub fn show(ui: &mut egui::Ui, state: &mut ConfigState) -> (Vec<Action>, Option<ConfigAction>) {
     let mut actions = Vec::new();
     let mut config_action = None;
+
+    // Keyboard input
+    let (up, down, alt_left) = ui.input_mut(|i| {
+        (
+            i.key_pressed(egui::Key::ArrowUp),
+            i.key_pressed(egui::Key::ArrowDown),
+            state.modal.is_none() && i.consume_key(egui::Modifiers::ALT, egui::Key::ArrowLeft),
+        )
+    });
+
+    if up && state.modal.is_none() {
+        match &state.page {
+            Page::Categories => state.move_category_selection_up(),
+            Page::Commands { .. } => state.move_command_selection_up(),
+            Page::Editor { .. } | Page::Settings => {}
+        }
+    }
+    if down && state.modal.is_none() {
+        match &state.page {
+            Page::Categories => state.move_category_selection_down(),
+            Page::Commands { .. } => state.move_command_selection_down(),
+            Page::Editor { .. } | Page::Settings => {}
+        }
+    }
+    if alt_left {
+        state.handle_alt_left();
+    }
 
     // Esc behavior
     let escape = ui.input(|i| i.key_pressed(egui::Key::Escape));
