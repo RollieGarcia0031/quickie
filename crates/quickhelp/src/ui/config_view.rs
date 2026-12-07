@@ -518,7 +518,7 @@ fn show_categories(ui: &mut egui::Ui, state: &mut ConfigState) {
                     .selected_index()
                     .is_some_and(|i| i + 1 == state.db.categories.len());
                 if ui
-                    .add_enabled(has_sel && !at_top, egui::Button::new("Up"))
+                    .add_enabled(has_sel && !at_top, egui::Button::new("▲"))
                     .clicked()
                 {
                     if let Some(name) = state.selected_category.clone() {
@@ -526,7 +526,7 @@ fn show_categories(ui: &mut egui::Ui, state: &mut ConfigState) {
                     }
                 }
                 if ui
-                    .add_enabled(has_sel && !at_bottom, egui::Button::new("Down"))
+                    .add_enabled(has_sel && !at_bottom, egui::Button::new("▼"))
                     .clicked()
                 {
                     if let Some(name) = state.selected_category.clone() {
@@ -772,7 +772,7 @@ fn show_command_controls(ui: &mut egui::Ui, state: &mut ConfigState, category: &
         if ui
             .add_enabled(
                 selected_pos.is_some_and(|pos| pos > 0),
-                egui::Button::new("Up"),
+                egui::Button::new("▲"),
             )
             .clicked()
         {
@@ -781,7 +781,7 @@ fn show_command_controls(ui: &mut egui::Ui, state: &mut ConfigState, category: &
         if ui
             .add_enabled(
                 selected_pos.is_some_and(|pos| pos + 1 < visible.len()),
-                egui::Button::new("Down"),
+                egui::Button::new("▼"),
             )
             .clicked()
         {
