@@ -412,86 +412,63 @@ fn show_categories(ui: &mut egui::Ui, state: &mut ConfigState) {
             ui.add_space(2.0);
         });
 
-    egui::CentralPanel::default()
-        .frame(egui::Frame::NONE)
+    egui::ScrollArea::vertical()
+        .id_salt("config_categories")
+        .auto_shrink([false, false])
         .show(ui, |ui| {
-            egui::ScrollArea::vertical()
-                .id_salt("config_categories")
-                .auto_shrink([false, false])
-                .show(ui, |ui| {
-                    for idx in 0..state.db.categories.len() {
-                        let name = state.db.categories[idx].clone();
-                        let count = count_commands(&state.db.commands, &name);
-                        let is_selected = selected_idx == Some(idx);
-                        let is_uncat = name.eq_ignore_ascii_case(DEFAULT_CATEGORY);
+            ui.add_space(8.0); // top margin
+            for idx in 0..state.db.categories.len() {
+                let name = state.db.categories[idx].clone();
+                let count = count_commands(&state.db.commands, &name);
+                let is_selected = selected_idx == Some(idx);
+                let is_uncat = name.eq_ignore_ascii_case(DEFAULT_CATEGORY);
 
+                let count_label = format!("{count} command{}", if count == 1 { "" } else { "s" });
+                let mut delete_clicked = false;
+                let resp = widgets::interactive_row(
+                    ui,
+                    ui.make_persistent_id(("config_cat_row", idx)),
+                    Margin::symmetric(12, 9),
+                    is_selected,
+                    is_selected && state.scroll_selected_into_view,
+                    |ui| {
                         ui.horizontal(|ui| {
-                            let click_width = (ui.available_width() - 88.0).max(160.0);
-                            let count_label =
-                                format!("{count} command{}", if count == 1 { "" } else { "s" });
-                            let resp = ui
-                                .allocate_ui_with_layout(
-                                    egui::vec2(click_width, 0.0),
-                                    egui::Layout::top_down(egui::Align::Min),
-                                    |ui| {
-                                        widgets::interactive_row(
-                                            ui,
-                                            ui.make_persistent_id(("config_cat_row", idx)),
-                                            Margin::symmetric(12, 9),
-                                            is_selected,
-                                            is_selected && state.scroll_selected_into_view,
-                                            |ui| {
-                                                ui.horizontal(|ui| {
-                                                    ui.label(
-                                                        RichText::new(&name)
-                                                            .strong()
-                                                            .color(theme::palette().text_strong),
-                                                    );
-                                                    ui.with_layout(
-                                                        egui::Layout::right_to_left(
-                                                            egui::Align::Center,
-                                                        ),
-                                                        |ui| {
-                                                            ui.label(RichText::new("›").color(
-                                                                if is_selected {
-                                                                    theme::palette().text_strong
-                                                                } else {
-                                                                    theme::palette().text_secondary
-                                                                },
-                                                            ));
-                                                            widgets::count_pill(
-                                                                ui,
-                                                                &count_label,
-                                                                is_selected,
-                                                            );
-                                                        },
-                                                    );
-                                                });
-                                            },
-                                        )
-                                    },
-                                )
-                                .inner;
-
+                            ui.label(
+                                RichText::new(&name)
+                                    .strong()
+                                    .color(theme::palette().text_strong),
+                            );
                             ui.with_layout(
                                 egui::Layout::right_to_left(egui::Align::Center),
                                 |ui| {
                                     if widgets::danger_button(ui, !is_uncat, "Delete").clicked() {
-                                        delete_category_name = Some(name.clone());
+                                        delete_clicked = true;
                                     }
+                                    ui.add_space(8.0);
+                                    ui.label(RichText::new("›").color(if is_selected {
+                                        theme::palette().text_strong
+                                    } else {
+                                        theme::palette().text_secondary
+                                    }));
+                                    widgets::count_pill(ui, &count_label, is_selected);
                                 },
                             );
-
-                            if resp.clicked() {
-                                state.selected_category = Some(name.clone());
-                            }
-                            if resp.double_clicked() {
-                                state.selected_category = Some(name.clone());
-                                open_category = Some(name.clone());
-                            }
                         });
-                    }
-                });
+                    },
+                );
+
+                if delete_clicked {
+                    delete_category_name = Some(name.clone());
+                }
+                if resp.clicked() {
+                    state.selected_category = Some(name.clone());
+                }
+                if resp.double_clicked() {
+                    state.selected_category = Some(name.clone());
+                    open_category = Some(name.clone());
+                }
+            }
+            ui.add_space(8.0); // bottom margin
         });
 
     let moved = move_up.is_some() || move_down.is_some();
