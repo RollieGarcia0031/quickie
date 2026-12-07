@@ -9,7 +9,7 @@ pub mod settings;
 pub mod storage;
 
 pub use categories::{CategoryError, CommandDatabase};
-pub use model::{commit_entry, Command, EntryDraft, Kind, ModelError};
+pub use model::{commit_entry, Command, EntryDraft, Kind, ModelError, Step, StepKind};
 pub use search::{
     match_score, parse_query, ranked_groups, ratio, search_commands, spans, tokenize, word_score,
     Query, SearchIndex,

@@ -191,6 +191,7 @@ fn editor_commit_normalizes_title_and_keywords() {
         notes: "  notes  ".to_string(),
         keywords: "a, A, b,,".to_string(),
         kind: Kind::Url,
+        steps: Vec::new(),
     };
 
     commit_entry(&mut command, &draft);
@@ -215,6 +216,7 @@ fn editor_commit_keeps_explicit_titles_and_defaults_empty_category() {
         notes: String::new(),
         keywords: String::new(),
         kind: Kind::Command,
+        steps: Vec::new(),
     };
 
     commit_entry(&mut command, &draft);

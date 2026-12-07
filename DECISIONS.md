@@ -324,3 +324,31 @@ for the comparison build only.
   notice). Turning the option off also clears the stored category. A category
   deleted or renamed in Configure is dropped from the setting on the next
   successful save because it no longer matches the registry.
+
+## User request: multi-step "process" entry type (2026-12-07)
+
+- **New `Kind::Process` with an array of typed steps.** Each step has a
+  `kind` ("command" or "text") and `text`. The `steps` array is a known key
+  (so it no longer leaks into `extra`) and is written only when non-empty.
+  This keeps all golden fixture saves byte-identical.
+- **Tolerant load mirrors existing coercions.** Missing/null `steps` → empty
+  array. A non-array value becomes one command step. A string step becomes a
+  command step. An object step reads `kind` ("text" → Text, anything else →
+  Command) and `text`. Empty/missing step text is dropped on load and on editor
+  commit. If `kind` is absent but `steps` exists, `Process` is inferred so
+  hand-edited files work.
+- **Search includes step text at command weight.** `search_fields()` folds
+  command steps into the command field (using `Cow` to keep the borrowed
+  signature for regular entries). `SearchFields::command` became `Cow<'a, str>`
+  to support both borrowed and owned text without allocations in the hot path.
+- **Copy semantics:** Enter / primary Copy on a process joins all *command*
+  steps in order, one per line. Text steps are guidance and are skipped. The
+  detail pane shows a numbered list with per-step `Copy` buttons on command
+  steps and a `Copy All Commands` primary action.
+- **List snippet** uses the first command step (or first text step), with a
+  `+N` hint when there are more steps.
+- **Configure editor** gains `Process (multi-step)` in the Type combo; the
+  Command card becomes a Steps card with a per-step kind toggle (Command/Text),
+  multiline text, Up/Down/Remove, and `+ Add step`.
+- **Empty steps are dropped on save/commit** (trim + filter), so placeholder
+  rows do not survive a round-trip.

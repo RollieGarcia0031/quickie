@@ -7,7 +7,9 @@ use quickhelp_core::categories::{
     next_selection_after_delete, rename_category, swap_within_category, validate_new_name,
 };
 use quickhelp_core::model::{DEFAULT_CATEGORY, DEFAULT_TITLE};
-use quickhelp_core::{commit_entry, Command, CommandDatabase, EntryDraft, Kind, Source, ThemeMode};
+use quickhelp_core::{
+    commit_entry, Command, CommandDatabase, EntryDraft, Kind, Source, Step, StepKind, ThemeMode,
+};
 
 use crate::app::Action;
 use crate::ui::{settings_view, theme, widgets};
@@ -931,6 +933,11 @@ fn show_editor(ui: &mut egui::Ui, state: &mut ConfigState, category: &str, index
                                 "Web Link (URL)",
                             );
                             ui.selectable_value(&mut editor.draft.kind, Kind::Prompt, "AI Prompt");
+                            ui.selectable_value(
+                                &mut editor.draft.kind,
+                                Kind::Process,
+                                "Process (multi-step)",
+                            );
                         });
                 });
                 ui.add_space(6.0);
@@ -961,25 +968,29 @@ fn show_editor(ui: &mut egui::Ui, state: &mut ConfigState, category: &str, index
 
             ui.add_space(8.0);
 
-            theme::card_frame(ui.style()).show(ui, |ui| {
-                ui.set_width(ui.available_width());
-                ui.label(
-                    RichText::new("Command / Action")
-                        .strong()
-                        .color(theme::palette().text_strong),
-                );
-                ui.add_space(6.0);
-                ui.label("Command / URL");
-                ui.add(
-                    egui::TextEdit::multiline(&mut editor.draft.command)
-                        .code_editor()
-                        .text_color(theme::palette().text_strong)
-                        .background_color(theme::palette().surface_code)
-                        .lock_focus(false)
-                        .desired_width(f32::INFINITY)
-                        .desired_rows(4),
-                );
-            });
+            if editor.draft.kind.is_process() {
+                show_steps_editor(ui, editor);
+            } else {
+                theme::card_frame(ui.style()).show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    ui.label(
+                        RichText::new("Command / Action")
+                            .strong()
+                            .color(theme::palette().text_strong),
+                    );
+                    ui.add_space(6.0);
+                    ui.label("Command / URL");
+                    ui.add(
+                        egui::TextEdit::multiline(&mut editor.draft.command)
+                            .code_editor()
+                            .text_color(theme::palette().text_strong)
+                            .background_color(theme::palette().surface_code)
+                            .lock_focus(false)
+                            .desired_width(f32::INFINITY)
+                            .desired_rows(4),
+                    );
+                });
+            }
 
             ui.add_space(8.0);
 
@@ -1008,10 +1019,125 @@ fn show_editor(ui: &mut egui::Ui, state: &mut ConfigState, category: &str, index
         });
 }
 
+fn show_steps_editor(ui: &mut egui::Ui, editor: &mut EditorState) {
+    theme::card_frame(ui.style()).show(ui, |ui| {
+        ui.set_width(ui.available_width());
+        ui.label(
+            RichText::new("Steps")
+                .strong()
+                .color(theme::palette().text_strong),
+        );
+        ui.add_space(6.0);
+        ui.label(
+            RichText::new("Each step can be a command to run or a text instruction.")
+                .small()
+                .color(theme::palette().text_secondary),
+        );
+        ui.add_space(8.0);
+
+        // We need to collect actions since we can't mutate while iterating
+        let mut to_remove: Option<usize> = None;
+        let mut to_move_up: Option<usize> = None;
+        let mut to_move_down: Option<usize> = None;
+
+        let steps_len = editor.draft.steps.len();
+        for (i, step) in editor.draft.steps.iter_mut().enumerate() {
+            ui.horizontal(|ui| {
+                // Step number
+                ui.label(
+                    RichText::new(format!("{}.", i + 1))
+                        .strong()
+                        .color(theme::palette().text_strong)
+                        .monospace(),
+                );
+                // Kind selector
+                egui::ComboBox::from_id_salt(format!("step_kind_{}", i))
+                    .selected_text(step_kind_label(step.kind))
+                    .show_ui(ui, |ui| {
+                        ui.selectable_value(&mut step.kind, StepKind::Command, "Command");
+                        ui.selectable_value(&mut step.kind, StepKind::Text, "Text");
+                    });
+            });
+            ui.add_space(4.0);
+            ui.horizontal(|ui| {
+                ui.add_space(24.0); // indent
+                ui.vertical(|ui| {
+                    ui.add(
+                        egui::TextEdit::multiline(&mut step.text)
+                            .font(if step.kind == StepKind::Command {
+                                egui::TextStyle::Monospace
+                            } else {
+                                egui::TextStyle::Body
+                            })
+                            .text_color(theme::palette().text_primary)
+                            .background_color(if step.kind == StepKind::Command {
+                                theme::palette().surface_code
+                            } else {
+                                theme::palette().surface_card
+                            })
+                            .hint_text(if step.kind == StepKind::Command {
+                                "e.g. git commit -m \"msg\""
+                            } else {
+                                "e.g. Check that tests pass before pushing"
+                            })
+                            .desired_width(f32::INFINITY)
+                            .desired_rows(if step.kind == StepKind::Command { 3 } else { 2 }),
+                    );
+                    ui.add_space(4.0);
+                    ui.horizontal(|ui| {
+                        ui.add_space(24.0);
+                        if widgets::danger_button(ui, true, "Remove").clicked() {
+                            to_remove = Some(i);
+                        }
+                        if i > 0 && ui.button("▲ Up").clicked() {
+                            to_move_up = Some(i);
+                        }
+                        if i + 1 < steps_len && ui.button("▼ Down").clicked() {
+                            to_move_down = Some(i);
+                        }
+                    });
+                });
+            });
+            ui.add_space(12.0);
+        }
+
+        // Apply mutations after the loop
+        if let Some(i) = to_remove {
+            editor.draft.steps.remove(i);
+        }
+        if let Some(i) = to_move_up {
+            if i > 0 {
+                editor.draft.steps.swap(i, i - 1);
+            }
+        }
+        if let Some(i) = to_move_down {
+            if i + 1 < editor.draft.steps.len() {
+                editor.draft.steps.swap(i, i + 1);
+            }
+        }
+
+        ui.add_space(8.0);
+        ui.horizontal(|ui| {
+            ui.add_space(24.0);
+            if widgets::accent_button(ui, true, "+ Add step").clicked() {
+                editor.draft.steps.push(Step::command(String::new()));
+            }
+        });
+    });
+}
+
+fn step_kind_label(kind: StepKind) -> &'static str {
+    match kind {
+        StepKind::Command => "Command",
+        StepKind::Text => "Text",
+    }
+}
+
 fn kind_label(kind: Kind) -> &'static str {
     match kind {
         Kind::Url => "Web Link (URL)",
         Kind::Prompt => "AI Prompt",
+        Kind::Process => "Process (multi-step)",
         _ => "Shell Command",
     }
 }

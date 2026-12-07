@@ -76,6 +76,10 @@ pub struct Palette {
     pub badge_prompt_border: Color32,
     pub badge_prompt_text: Color32,
 
+    pub badge_process_bg: Color32,
+    pub badge_process_border: Color32,
+    pub badge_process_text: Color32,
+
     pub chip_bg: Color32,
     pub chip_border: Color32,
     pub chip_text: Color32,
@@ -157,6 +161,10 @@ pub const DARK: Palette = Palette {
     badge_prompt_border: Color32::from_rgb(98, 44, 108),
     badge_prompt_text: Color32::from_rgb(229, 124, 242),
 
+    badge_process_bg: Color32::from_rgb(22, 51, 22),
+    badge_process_border: Color32::from_rgb(44, 98, 44),
+    badge_process_text: Color32::from_rgb(124, 229, 124),
+
     chip_bg: Color32::from_rgb(35, 41, 54),
     chip_border: Color32::from_rgb(58, 68, 88),
     chip_text: Color32::from_rgb(208, 216, 229),
@@ -234,6 +242,10 @@ pub const LIGHT: Palette = Palette {
     badge_prompt_bg: Color32::from_rgb(245, 224, 248),
     badge_prompt_border: Color32::from_rgb(213, 159, 216),
     badge_prompt_text: Color32::from_rgb(106, 19, 108),
+
+    badge_process_bg: Color32::from_rgb(224, 245, 224),
+    badge_process_border: Color32::from_rgb(159, 213, 159),
+    badge_process_text: Color32::from_rgb(19, 106, 19),
 
     chip_bg: Color32::from_rgb(238, 242, 247),
     chip_border: Color32::from_rgb(210, 218, 228),
