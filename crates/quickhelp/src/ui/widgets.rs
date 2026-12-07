@@ -81,20 +81,27 @@ fn push_range(
     job.append(text, 0.0, format);
 }
 
-/// Renders a high-contrast pill badge for `CLI` or `URL` entry types.
-pub fn kind_badge(ui: &mut egui::Ui, is_url: bool, label: &str) {
-    let (bg, border, fg) = if is_url {
-        (
+/// Renders a high-contrast pill badge for entry types.
+pub fn kind_badge(ui: &mut egui::Ui, kind: quickhelp_core::Kind) {
+    let (bg, border, fg, label) = match kind {
+        quickhelp_core::Kind::Url => (
             theme::palette().badge_url_bg,
             theme::palette().badge_url_border,
             theme::palette().badge_url_text,
-        )
-    } else {
-        (
+            "URL",
+        ),
+        quickhelp_core::Kind::Prompt => (
+            theme::palette().badge_prompt_bg,
+            theme::palette().badge_prompt_border,
+            theme::palette().badge_prompt_text,
+            "AI Prompt",
+        ),
+        _ => (
             theme::palette().badge_cli_bg,
             theme::palette().badge_cli_border,
             theme::palette().badge_cli_text,
-        )
+            "CLI",
+        ),
     };
     pill(ui, label, bg, border, fg);
 }
