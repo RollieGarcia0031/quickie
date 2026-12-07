@@ -4,7 +4,7 @@ use eframe::egui::{self, Margin, RichText};
 
 use quickhelp_core::categories::{
     add_category, commands_in, count_commands, delete_category, move_category,
-    next_selection_after_delete, swap_within_category, validate_new_name,
+    next_selection_after_delete, rename_category, swap_within_category, validate_new_name,
 };
 use quickhelp_core::model::{DEFAULT_CATEGORY, DEFAULT_TITLE};
 use quickhelp_core::{commit_entry, Command, CommandDatabase, EntryDraft, Kind, Source, ThemeMode};
@@ -51,6 +51,11 @@ enum Modal {
     DiscardChanges,
     SaveError {
         message: String,
+    },
+    RenameCategory {
+        old_name: String,
+        new_name: String,
+        error: Option<String>,
     },
 }
 
@@ -281,14 +286,22 @@ pub fn show(ui: &mut egui::Ui, state: &mut ConfigState) -> (Vec<Action>, Option<
     let mut config_action = None;
 
     // Keyboard input
-    let (up, down, enter, alt_left) = ui.input_mut(|i| {
+    let (up, down, enter, alt_left, ctrl_comma) = ui.input_mut(|i| {
         (
             i.key_pressed(egui::Key::ArrowUp),
             i.key_pressed(egui::Key::ArrowDown),
             i.key_pressed(egui::Key::Enter),
             state.modal.is_none() && i.consume_key(egui::Modifiers::ALT, egui::Key::ArrowLeft),
+            state.modal.is_none() && i.consume_key(egui::Modifiers::CTRL, egui::Key::Comma),
         )
     });
+
+    // Ctrl+, saves and closes configure
+    if ctrl_comma {
+        state.commit_editor();
+        actions.push(Action::SaveConfig);
+        config_action = Some(ConfigAction::Close);
+    }
 
     if up && state.modal.is_none() {
         match &state.page {
@@ -503,8 +516,9 @@ fn show_categories(ui: &mut egui::Ui, state: &mut ConfigState) {
 
     let mut move_up = None;
     let mut move_down = None;
+    let mut delete_category = None;
+    let mut rename_category = None;
     let mut open_category = None;
-    let mut delete_category_name = None;
     let selected_idx = state.selected_index();
 
     egui::Panel::bottom("config_cat_controls")
@@ -517,8 +531,12 @@ fn show_categories(ui: &mut egui::Ui, state: &mut ConfigState) {
                 let at_bottom = state
                     .selected_index()
                     .is_some_and(|i| i + 1 == state.db.categories.len());
+                let is_uncat = state
+                    .selected_category
+                    .as_deref()
+                    .is_some_and(|s| s.eq_ignore_ascii_case(DEFAULT_CATEGORY));
                 if ui
-                    .add_enabled(has_sel && !at_top, egui::Button::new("Up"))
+                    .add_enabled(has_sel && !at_top, egui::Button::new("▲"))
                     .clicked()
                 {
                     if let Some(name) = state.selected_category.clone() {
@@ -526,12 +544,28 @@ fn show_categories(ui: &mut egui::Ui, state: &mut ConfigState) {
                     }
                 }
                 if ui
-                    .add_enabled(has_sel && !at_bottom, egui::Button::new("Down"))
+                    .add_enabled(has_sel && !at_bottom, egui::Button::new("▼"))
                     .clicked()
                 {
                     if let Some(name) = state.selected_category.clone() {
                         move_down = Some(name);
                     }
+                }
+                ui.add_space(16.0);
+                if widgets::danger_button(ui, has_sel && !is_uncat, "Delete").clicked() {
+                    delete_category = state.selected_category.clone();
+                }
+                ui.add_space(8.0);
+                if ui
+                    .add_enabled(
+                        has_sel && !is_uncat,
+                        egui::Button::new(RichText::new("✏").size(14.0))
+                            .min_size(egui::vec2(28.0, 28.0)),
+                    )
+                    .on_hover_text("Rename category")
+                    .clicked()
+                {
+                    rename_category = state.selected_category.clone();
                 }
             });
             ui.add_space(2.0);
@@ -546,10 +580,9 @@ fn show_categories(ui: &mut egui::Ui, state: &mut ConfigState) {
                 let name = state.db.categories[idx].clone();
                 let count = count_commands(&state.db.commands, &name);
                 let is_selected = selected_idx == Some(idx);
-                let is_uncat = name.eq_ignore_ascii_case(DEFAULT_CATEGORY);
+                let _is_uncat = name.eq_ignore_ascii_case(DEFAULT_CATEGORY);
 
                 let count_label = format!("{count} command{}", if count == 1 { "" } else { "s" });
-                let mut delete_clicked = false;
                 let resp = widgets::interactive_row(
                     ui,
                     ui.make_persistent_id(("config_cat_row", idx)),
@@ -566,9 +599,6 @@ fn show_categories(ui: &mut egui::Ui, state: &mut ConfigState) {
                             ui.with_layout(
                                 egui::Layout::right_to_left(egui::Align::Center),
                                 |ui| {
-                                    if widgets::danger_button(ui, !is_uncat, "Delete").clicked() {
-                                        delete_clicked = true;
-                                    }
                                     ui.add_space(8.0);
                                     ui.label(RichText::new("›").color(if is_selected {
                                         theme::palette().text_strong
@@ -581,10 +611,6 @@ fn show_categories(ui: &mut egui::Ui, state: &mut ConfigState) {
                         });
                     },
                 );
-
-                if delete_clicked {
-                    delete_category_name = Some(name.clone());
-                }
                 if resp.clicked() {
                     state.selected_category = Some(name.clone());
                 }
@@ -608,9 +634,16 @@ fn show_categories(ui: &mut egui::Ui, state: &mut ConfigState) {
         }
     }
     state.scroll_selected_into_view = moved;
-    if let Some(name) = delete_category_name {
+    if let Some(name) = delete_category {
         let count = count_commands(&state.db.commands, &name);
         state.modal = Some(Modal::DeleteCategory { name, count });
+    }
+    if let Some(name) = rename_category {
+        state.modal = Some(Modal::RenameCategory {
+            old_name: name.clone(),
+            new_name: name,
+            error: None,
+        });
     }
     if let Some(name) = open_category {
         state.open_commands(name);
@@ -772,7 +805,7 @@ fn show_command_controls(ui: &mut egui::Ui, state: &mut ConfigState, category: &
         if ui
             .add_enabled(
                 selected_pos.is_some_and(|pos| pos > 0),
-                egui::Button::new("Up"),
+                egui::Button::new("▲"),
             )
             .clicked()
         {
@@ -781,7 +814,7 @@ fn show_command_controls(ui: &mut egui::Ui, state: &mut ConfigState, category: &
         if ui
             .add_enabled(
                 selected_pos.is_some_and(|pos| pos + 1 < visible.len()),
-                egui::Button::new("Down"),
+                egui::Button::new("▼"),
             )
             .clicked()
         {
@@ -1087,6 +1120,76 @@ fn draw_modal(
                 );
                 state.ensure_selection();
                 state.modal = None;
+            }
+        }
+        Modal::RenameCategory {
+            old_name,
+            mut new_name,
+            error,
+        } => {
+            let mut ok = false;
+            let mut cancel = false;
+            let resp = egui::Modal::new(modal_id("modal_rename_category")).show(ui.ctx(), |ui| {
+                ui.heading(format!("Rename category \"{old_name}\""));
+                ui.label("New name:");
+                ui.text_edit_singleline(&mut new_name);
+                let enter = ui.input(|i| i.key_pressed(egui::Key::Enter));
+                if enter {
+                    ok = true;
+                }
+                if let Some(err) = &error {
+                    ui.colored_label(ui.visuals().error_fg_color, err);
+                }
+                ui.horizontal(|ui| {
+                    if widgets::accent_button(ui, true, "OK").clicked() {
+                        ok = true;
+                    }
+                    if ui.button("Cancel").clicked() {
+                        cancel = true;
+                    }
+                });
+            });
+            if resp.should_close() || cancel {
+                state.modal = None;
+            } else if ok {
+                match validate_new_name(&new_name, &state.db.categories, Some(&old_name)) {
+                    Ok(normalized) => {
+                        match rename_category(
+                            &mut state.db.categories,
+                            &mut state.db.commands,
+                            &old_name,
+                            &normalized,
+                        ) {
+                            Ok(new_spelling) => {
+                                // Update selected_category if it was the renamed one
+                                if state.selected_category.as_deref() == Some(&old_name) {
+                                    state.selected_category = Some(new_spelling.clone());
+                                }
+                                state.modal = None;
+                            }
+                            Err(err) => {
+                                state.modal = Some(Modal::RenameCategory {
+                                    old_name,
+                                    new_name,
+                                    error: Some(err.to_string()),
+                                });
+                            }
+                        }
+                    }
+                    Err(err) => {
+                        state.modal = Some(Modal::RenameCategory {
+                            old_name,
+                            new_name,
+                            error: Some(err.to_string()),
+                        });
+                    }
+                }
+            } else {
+                state.modal = Some(Modal::RenameCategory {
+                    old_name,
+                    new_name,
+                    error,
+                });
             }
         }
         Modal::DeleteCommand {
