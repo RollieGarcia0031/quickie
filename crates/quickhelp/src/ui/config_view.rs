@@ -275,12 +275,15 @@ pub fn show(ui: &mut egui::Ui, state: &mut ConfigState) -> (Vec<Action>, Option<
                         );
                     }
                 }
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.button("Settings").clicked() {
-                        state.commit_editor();
-                        state.page = Page::Settings;
-                    }
-                });
+                // Only show the Settings button when not already on the Settings page
+                if !matches!(state.page, Page::Settings) {
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if ui.button("Settings").clicked() {
+                            state.commit_editor();
+                            state.page = Page::Settings;
+                        }
+                    });
+                }
             });
             ui.add_space(2.0);
         });

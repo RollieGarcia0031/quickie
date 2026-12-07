@@ -68,7 +68,6 @@ fn main() -> eframe::Result<()> {
         viewport: eframe::egui::ViewportBuilder::default()
             .with_inner_size([900.0, 590.0])
             .with_resizable(false)
-            
             .with_title("Quick Help Center"),
         centered: true,
         ..Default::default()
