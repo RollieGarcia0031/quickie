@@ -286,14 +286,22 @@ pub fn show(ui: &mut egui::Ui, state: &mut ConfigState) -> (Vec<Action>, Option<
     let mut config_action = None;
 
     // Keyboard input
-    let (up, down, enter, alt_left) = ui.input_mut(|i| {
+    let (up, down, enter, alt_left, ctrl_comma) = ui.input_mut(|i| {
         (
             i.key_pressed(egui::Key::ArrowUp),
             i.key_pressed(egui::Key::ArrowDown),
             i.key_pressed(egui::Key::Enter),
             state.modal.is_none() && i.consume_key(egui::Modifiers::ALT, egui::Key::ArrowLeft),
+            state.modal.is_none() && i.consume_key(egui::Modifiers::CTRL, egui::Key::Comma),
         )
     });
+
+    // Ctrl+, saves and closes configure
+    if ctrl_comma {
+        state.commit_editor();
+        actions.push(Action::SaveConfig);
+        config_action = Some(ConfigAction::Close);
+    }
 
     if up && state.modal.is_none() {
         match &state.page {
