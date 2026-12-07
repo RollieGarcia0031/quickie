@@ -720,7 +720,6 @@ impl App {
         }
     }
 
-
     fn copied_feedback_active(&self) -> bool {
         self.copied_at
             .is_some_and(|t| t.elapsed() < std::time::Duration::from_millis(1500))

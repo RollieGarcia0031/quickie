@@ -67,8 +67,8 @@ fn main() -> eframe::Result<()> {
     let options = eframe::NativeOptions {
         viewport: eframe::egui::ViewportBuilder::default()
             .with_inner_size([900.0, 590.0])
-            .with_resizable(false)
-            
+            .with_min_inner_size([600.0, 400.0])
+            .with_resizable(true)
             .with_title("Quick Help Center"),
         centered: true,
         ..Default::default()
