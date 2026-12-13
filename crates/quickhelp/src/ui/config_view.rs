@@ -481,6 +481,9 @@ pub fn show(ui: &mut egui::Ui, state: &mut ConfigState) -> (Vec<Action>, Option<
                         settings_view::SettingsAction::SetRememberLastCategory(enabled) => {
                             Action::SettingsRememberLastCategory(enabled)
                         }
+                        settings_view::SettingsAction::SetPreventWindowManagerTiling(enabled) => {
+                            Action::SettingsPreventWindowManagerTiling(enabled)
+                        }
                         settings_view::SettingsAction::ChangePath {
                             path,
                             choice,
@@ -1393,6 +1396,10 @@ impl ConfigState {
 
     pub fn set_settings_remember(&mut self, enabled: bool) {
         self.settings.set_remember_last_category(enabled);
+    }
+
+    pub fn set_settings_prevent_window_manager_tiling(&mut self, enabled: bool) {
+        self.settings.set_prevent_window_manager_tiling(enabled);
     }
 
     pub fn set_settings_theme(&mut self, theme: ThemeMode) {

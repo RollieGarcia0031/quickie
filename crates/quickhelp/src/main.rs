@@ -64,12 +64,23 @@ fn main() -> eframe::Result<()> {
         None
     };
 
+    // Apply window behavior setting: when prevent_window_manager_tiling is true (default),
+    // make the window non-resizable and set X11 window type to Dialog to prevent tiling WMs
+    // from managing it. This matches SPEC M1 (not resizable) and works around cortile.
+    let prevent_tiling = settings_load.settings.prevent_window_manager_tiling;
+    let viewport_builder = eframe::egui::ViewportBuilder::default()
+        .with_inner_size([900.0, 590.0])
+        .with_min_inner_size([600.0, 400.0])
+        .with_title("Quick Help Center");
+    let viewport_builder = if prevent_tiling {
+        viewport_builder
+            .with_resizable(false)
+            .with_window_type(eframe::egui::viewport::X11WindowType::Dialog)
+    } else {
+        viewport_builder.with_resizable(true)
+    };
     let options = eframe::NativeOptions {
-        viewport: eframe::egui::ViewportBuilder::default()
-            .with_inner_size([900.0, 590.0])
-            .with_min_inner_size([600.0, 400.0])
-            .with_resizable(true)
-            .with_title("Quick Help Center"),
+        viewport: viewport_builder,
         centered: true,
         ..Default::default()
     };
