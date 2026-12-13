@@ -23,6 +23,47 @@ pub enum ThemeMode {
     Light,
 }
 
+/// How the category list responds to typing in Overview mode.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum CategoryTypeaheadMode {
+    /// Typing does nothing in the category list (default).
+    #[default]
+    Off,
+    /// Show only categories matching the typed prefix.
+    Filter,
+    /// Show all categories, highlight the best match.
+    Highlight,
+}
+
+impl CategoryTypeaheadMode {
+    /// The value written to `settings.json`.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            CategoryTypeaheadMode::Off => "off",
+            CategoryTypeaheadMode::Filter => "filter",
+            CategoryTypeaheadMode::Highlight => "highlight",
+        }
+    }
+}
+
+impl fmt::Display for CategoryTypeaheadMode {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(self.as_str())
+    }
+}
+
+impl std::str::FromStr for CategoryTypeaheadMode {
+    type Err = String;
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        match s.to_lowercase().as_str() {
+            "off" => Ok(CategoryTypeaheadMode::Off),
+            "filter" => Ok(CategoryTypeaheadMode::Filter),
+            "highlight" => Ok(CategoryTypeaheadMode::Highlight),
+            _ => Err(format!("unknown category_typeahead_mode: {s}")),
+        }
+    }
+}
+
 impl ThemeMode {
     /// The value written to `settings.json`.
     pub fn as_str(self) -> &'static str {
@@ -55,6 +96,8 @@ pub struct Settings {
     /// Prevent window manager from tiling/resizing the window (X11: sets _NET_WM_WINDOW_TYPE=Dialog).
     /// Defaults to true for better UX on tiling window managers.
     pub prevent_window_manager_tiling: bool,
+    /// How the category list responds to typing in Overview mode.
+    pub category_typeahead_mode: CategoryTypeaheadMode,
     /// Keys this version does not know about, kept in input order.
     pub extra: Map<String, Value>,
 }
@@ -68,6 +111,7 @@ impl Default for Settings {
             remember_last_category: false,
             last_category: None,
             prevent_window_manager_tiling: true,
+            category_typeahead_mode: CategoryTypeaheadMode::Off,
             extra: Map::new(),
         }
     }
@@ -145,6 +189,13 @@ impl Settings {
                 Value::Bool(false),
             );
         }
+        // Default is Off, so write only when not default
+        if self.category_typeahead_mode != CategoryTypeaheadMode::Off {
+            root.insert(
+                "category_typeahead_mode".to_string(),
+                Value::String(self.category_typeahead_mode.as_str().to_string()),
+            );
+        }
         for (key, value) in &self.extra {
             if matches!(
                 key.as_str(),
@@ -154,6 +205,7 @@ impl Settings {
                     | "remember_last_category"
                     | "last_category"
                     | "prevent_window_manager_tiling"
+                    | "category_typeahead_mode"
             ) {
                 continue;
             }
@@ -318,6 +370,12 @@ fn parse(text: &str) -> Result<Settings, String> {
         Some(_) => return Err("\"prevent_window_manager_tiling\" must be a boolean".to_string()),
     };
 
+    let category_typeahead_mode = match object.get("category_typeahead_mode") {
+        None | Some(Value::Null) => CategoryTypeaheadMode::Off,
+        Some(Value::String(value)) => value.parse().unwrap_or(CategoryTypeaheadMode::Off),
+        Some(_) => return Err("\"category_typeahead_mode\" must be a string or null".to_string()),
+    };
+
     let mut extra = Map::new();
     for (key, value) in object {
         if matches!(
@@ -328,6 +386,7 @@ fn parse(text: &str) -> Result<Settings, String> {
                 | "remember_last_category"
                 | "last_category"
                 | "prevent_window_manager_tiling"
+                | "category_typeahead_mode"
         ) {
             continue;
         }
@@ -341,6 +400,7 @@ fn parse(text: &str) -> Result<Settings, String> {
         remember_last_category,
         last_category,
         prevent_window_manager_tiling,
+        category_typeahead_mode,
         extra,
     })
 }

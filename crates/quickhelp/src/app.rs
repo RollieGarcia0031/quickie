@@ -5,7 +5,8 @@ use std::time::Instant;
 
 use eframe::egui;
 use quickhelp_core::{
-    CommandDatabase, CommandStore, SearchIndex, Settings, SettingsLoad, Source, ThemeMode,
+    CategoryTypeaheadMode, CommandDatabase, CommandStore, SearchIndex, Settings, SettingsLoad,
+    Source, ThemeMode,
 };
 
 use crate::ui::{config_view, error_view, main_view, settings_view};
@@ -32,6 +33,7 @@ pub enum Action {
     SettingsTheme(ThemeMode),
     SettingsRememberLastCategory(bool),
     SettingsPreventWindowManagerTiling(bool),
+    SettingsCategoryTypeaheadMode(CategoryTypeaheadMode),
     SettingsChangePath {
         path: PathBuf,
         choice: settings_view::PathChoice,
@@ -91,7 +93,7 @@ enum Mode {
         legacy_path: PathBuf,
         default_path: PathBuf,
     },
-    Main(main_view::MainViewState),
+    Main(Box<main_view::MainViewState>),
     Config(Box<config_view::ConfigState>),
     Error {
         message: String,
@@ -144,7 +146,7 @@ impl App {
             store,
             db: CommandDatabase::empty(),
             search_index: SearchIndex::new(&[]),
-            mode: Mode::Main(main_view::MainViewState::default()),
+            mode: Mode::Main(Box::default()),
             copied_at: None,
             copied_text: None,
             pending_actions: Vec::new(),
@@ -169,12 +171,12 @@ impl App {
             Ok(db) => {
                 self.search_index = SearchIndex::new(&db.commands);
                 self.db = db;
-                self.mode = Mode::Main(fresh_main_state(
+                self.mode = Mode::Main(Box::new(fresh_main_state(
                     &self.db,
                     &self.search_index,
                     &self.settings,
                     None,
-                ));
+                )));
             }
             Err(err) => {
                 self.mode = Mode::Error {
@@ -300,6 +302,9 @@ impl App {
             Action::SettingsPreventWindowManagerTiling(enabled) => {
                 self.set_prevent_window_manager_tiling(enabled);
             }
+            Action::SettingsCategoryTypeaheadMode(mode) => {
+                self.set_category_typeahead_mode(mode);
+            }
             Action::SettingsReveal => {
                 if let Some(parent) = self.data_path.parent() {
                     let _ = open::that_detached(parent);
@@ -326,12 +331,12 @@ impl App {
                     Ok(db) => {
                         self.search_index = SearchIndex::new(&db.commands);
                         self.db = db;
-                        self.mode = Mode::Main(fresh_main_state(
+                        self.mode = Mode::Main(Box::new(fresh_main_state(
                             &self.db,
                             &self.search_index,
                             &self.settings,
                             None,
-                        ));
+                        )));
                     }
                     Err(err) => {
                         self.mode = Mode::Error {
@@ -438,11 +443,11 @@ impl App {
                 self.search_index = SearchIndex::new(&db.commands);
                 self.db = db;
                 self.clear_stale_last_category();
-                self.mode = Mode::Main(fresh_overview_state(
+                self.mode = Mode::Main(Box::new(fresh_overview_state(
                     &self.db,
                     &self.search_index,
                     Some("Saved changes".to_string()),
-                ));
+                )));
             }
             Err(err) => {
                 state.set_save_error(err.to_string());
@@ -558,12 +563,12 @@ impl App {
         self.db = next_database;
         self.search_index = SearchIndex::new(&self.db.commands);
         let status = move_notice.or_else(|| Some("Database location updated".to_string()));
-        self.mode = Mode::Main(fresh_main_state(
+        self.mode = Mode::Main(Box::new(fresh_main_state(
             &self.db,
             &self.search_index,
             &self.settings,
             status,
-        ));
+        )));
     }
 
     fn set_settings_error(&mut self, message: String) {
@@ -668,6 +673,30 @@ impl App {
                 if let Mode::Config(state) = &mut self.mode {
                     state.set_settings_prevent_window_manager_tiling(
                         self.settings.prevent_window_manager_tiling,
+                    );
+                }
+            }
+        }
+    }
+
+    /// Sets the category typeahead mode for the Configure screen. The change is
+    /// persisted immediately.
+    fn set_category_typeahead_mode(&mut self, mode: CategoryTypeaheadMode) {
+        if self.settings.category_typeahead_mode == mode {
+            return;
+        }
+        let mut next = self.settings.clone();
+        next.category_typeahead_mode = mode;
+        match next.save(&self.settings_path) {
+            Ok(()) => {
+                self.settings = next;
+                self.settings_notice = None;
+            }
+            Err(err) => {
+                self.set_settings_error(err.to_string());
+                if let Mode::Config(state) = &mut self.mode {
+                    state.set_settings_category_typeahead_mode(
+                        self.settings.category_typeahead_mode,
                     );
                 }
             }
@@ -822,7 +851,7 @@ impl eframe::App for App {
                     match result {
                         config_view::ConfigAction::Close => {
                             let main = fresh_overview_state(&self.db, &self.search_index, None);
-                            self.mode = Mode::Main(main);
+                            self.mode = Mode::Main(Box::new(main));
                         }
                     }
                 }
@@ -1012,6 +1041,7 @@ mod tests {
         let Mode::Main(state) = app.mode else {
             panic!("successful path change should return to the main view");
         };
+        let state = *state;
         assert_eq!(
             state.status_override.as_deref(),
             Some("Database location updated")
