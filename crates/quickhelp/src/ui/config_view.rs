@@ -73,6 +73,10 @@ pub struct ConfigState {
     editor: Option<EditorState>,
     settings: settings_view::SettingsViewState,
     scroll_selected_into_view: bool,
+    /// Buffer for type-ahead category selection on the Categories page.
+    typeahead_buffer: String,
+    /// Last frame time when a character was added to the typeahead buffer.
+    typeahead_last_input: Option<f64>,
 }
 
 impl ConfigState {
@@ -103,6 +107,8 @@ impl ConfigState {
             editor: None,
             settings,
             scroll_selected_into_view: true,
+            typeahead_buffer: String::new(),
+            typeahead_last_input: None,
         }
     }
 
@@ -136,6 +142,8 @@ impl ConfigState {
         self.selected_command = commands_in(&self.db.commands, &category).first().copied();
         self.page = Page::Commands { category };
         self.scroll_selected_into_view = true;
+        self.typeahead_buffer.clear();
+        self.typeahead_last_input = None;
     }
 
     fn open_editor(&mut self, category: String, index: usize, select_all: bool) {
@@ -148,6 +156,8 @@ impl ConfigState {
         });
         self.selected_command = Some(index);
         self.page = Page::Editor { category, index };
+        self.typeahead_buffer.clear();
+        self.typeahead_last_input = None;
     }
 
     /// Commits the active editor buffers into the cloned database.
@@ -355,6 +365,46 @@ pub fn show(ui: &mut egui::Ui, state: &mut ConfigState) -> (Vec<Action>, Option<
             }
         }
     }
+
+    // Type-ahead category selection on Categories page
+    if matches!(state.page, Page::Categories) && state.modal.is_none() {
+        // Capture printable characters for type-ahead from input events
+        let events = ui.input(|i| i.raw.events.clone());
+        for event in events {
+            if let egui::Event::Text(text) = event {
+                for ch in text.chars() {
+                    // Only accept printable ASCII characters (letters, digits, space, punctuation)
+                    if ch.is_ascii_graphic() || ch == ' ' {
+                        state.typeahead_buffer.push(ch);
+                        state.typeahead_last_input = Some(ui.input(|i| i.time));
+                        // Try to find matching category
+                        if let Some(idx) =
+                            find_category_by_prefix(&state.db.categories, &state.typeahead_buffer)
+                        {
+                            state.selected_category = Some(state.db.categories[idx].clone());
+                            state.scroll_selected_into_view = true;
+                        }
+                    }
+                }
+            }
+        }
+
+        // Clear typeahead buffer on navigation keys or timeout
+        let current_time = ui.input(|i| i.time);
+        let should_clear = up
+            || down
+            || enter
+            || escape
+            || alt_left
+            || state
+                .typeahead_last_input
+                .is_some_and(|last| current_time - last > 0.8);
+        if should_clear && !state.typeahead_buffer.is_empty() {
+            state.typeahead_buffer.clear();
+            state.typeahead_last_input = None;
+        }
+    }
+
     egui::Panel::top("config_header")
         .frame(theme::bar_frame(ui.style()))
         .show(ui, |ui| {
@@ -389,6 +439,16 @@ pub fn show(ui: &mut egui::Ui, state: &mut ConfigState) -> (Vec<Action>, Option<
                                 .strong()
                                 .color(theme::palette().text_strong),
                         );
+                        // Show typeahead buffer indicator
+                        if !state.typeahead_buffer.is_empty() {
+                            ui.add_space(8.0);
+                            ui.label(
+                                RichText::new(format!("Type to jump: {}", state.typeahead_buffer))
+                                    .color(theme::palette().text_secondary)
+                                    .monospace()
+                                    .size(12.0),
+                            );
+                        }
                     }
                     Page::Commands { category } => {
                         ui.label(
@@ -618,10 +678,15 @@ fn show_categories(ui: &mut egui::Ui, state: &mut ConfigState) {
                 );
                 if resp.clicked() {
                     state.selected_category = Some(name.clone());
+                    // Clear typeahead on explicit click
+                    state.typeahead_buffer.clear();
+                    state.typeahead_last_input = None;
                 }
                 if resp.double_clicked() {
                     state.selected_category = Some(name.clone());
                     open_category = Some(name.clone());
+                    state.typeahead_buffer.clear();
+                    state.typeahead_last_input = None;
                 }
             }
             ui.add_space(8.0); // bottom margin
@@ -1143,6 +1208,15 @@ fn kind_label(kind: Kind) -> &'static str {
         Kind::Process => "Process (multi-step)",
         _ => "Shell Command",
     }
+}
+
+/// Finds the first category that starts with the given prefix (case-insensitive).
+/// Returns the index of the matching category, or None if no match.
+fn find_category_by_prefix(categories: &[String], prefix: &str) -> Option<usize> {
+    let lower = prefix.to_lowercase();
+    categories
+        .iter()
+        .position(|c| c.to_lowercase().starts_with(&lower))
 }
 
 fn draw_modal(
