@@ -8,7 +8,8 @@ use quickhelp_core::categories::{
 };
 use quickhelp_core::model::{DEFAULT_CATEGORY, DEFAULT_TITLE};
 use quickhelp_core::{
-    commit_entry, Command, CommandDatabase, EntryDraft, Kind, Source, Step, StepKind, ThemeMode,
+    commit_entry, CategoryTypeaheadMode, Command, CommandDatabase, EntryDraft, Kind, Source, Step,
+    StepKind, ThemeMode,
 };
 
 use crate::app::Action;
@@ -367,7 +368,11 @@ pub fn show(ui: &mut egui::Ui, state: &mut ConfigState) -> (Vec<Action>, Option<
     }
 
     // Type-ahead category selection on Categories page
-    if matches!(state.page, Page::Categories) && state.modal.is_none() {
+    let typeahead_mode = state.settings.category_typeahead_mode();
+    if matches!(state.page, Page::Categories)
+        && state.modal.is_none()
+        && typeahead_mode != CategoryTypeaheadMode::Off
+    {
         // Capture printable characters for type-ahead from input events
         let events = ui.input(|i| i.raw.events.clone());
         for event in events {
@@ -440,13 +445,24 @@ pub fn show(ui: &mut egui::Ui, state: &mut ConfigState) -> (Vec<Action>, Option<
                                 .color(theme::palette().text_strong),
                         );
                         // Show typeahead buffer indicator
-                        if !state.typeahead_buffer.is_empty() {
+                        let typeahead_mode = state.settings.category_typeahead_mode();
+                        if typeahead_mode != CategoryTypeaheadMode::Off
+                            && !state.typeahead_buffer.is_empty()
+                        {
                             ui.add_space(8.0);
+                            let mode_label = match typeahead_mode {
+                                CategoryTypeaheadMode::Filter => "Filter",
+                                CategoryTypeaheadMode::Highlight => "Highlight",
+                                _ => "",
+                            };
                             ui.label(
-                                RichText::new(format!("Type to jump: {}", state.typeahead_buffer))
-                                    .color(theme::palette().text_secondary)
-                                    .monospace()
-                                    .size(12.0),
+                                RichText::new(format!(
+                                    "{} type-ahead: {}",
+                                    mode_label, state.typeahead_buffer
+                                ))
+                                .color(theme::palette().text_secondary)
+                                .monospace()
+                                .size(12.0),
                             );
                         }
                     }
@@ -544,6 +560,9 @@ pub fn show(ui: &mut egui::Ui, state: &mut ConfigState) -> (Vec<Action>, Option<
                         settings_view::SettingsAction::SetPreventWindowManagerTiling(enabled) => {
                             Action::SettingsPreventWindowManagerTiling(enabled)
                         }
+                        settings_view::SettingsAction::SetCategoryTypeaheadMode(mode) => {
+                            Action::SettingsCategoryTypeaheadMode(mode)
+                        }
                         settings_view::SettingsAction::ChangePath {
                             path,
                             choice,
@@ -578,6 +597,15 @@ fn show_categories(ui: &mut egui::Ui, state: &mut ConfigState) {
         });
     }
     ui.add_space(8.0);
+
+    // Get typeahead mode and buffer for filtering
+    let typeahead_mode = state.settings.category_typeahead_mode();
+    let typeahead_buffer = state.typeahead_buffer.clone();
+    let typeahead_match = if !typeahead_buffer.is_empty() {
+        find_category_by_prefix(&state.db.categories, &typeahead_buffer)
+    } else {
+        None
+    };
 
     let mut move_up = None;
     let mut move_down = None;
@@ -641,10 +669,35 @@ fn show_categories(ui: &mut egui::Ui, state: &mut ConfigState) {
         .auto_shrink([false, false])
         .show(ui, |ui| {
             ui.add_space(8.0); // top margin
-            for idx in 0..state.db.categories.len() {
-                let name = state.db.categories[idx].clone();
+
+            // Determine which categories to show based on typeahead mode
+            let categories_to_show: Vec<(usize, String)> = match typeahead_mode {
+                CategoryTypeaheadMode::Filter => {
+                    // Filter mode: only show the matching category
+                    if let Some(match_idx) = typeahead_match {
+                        vec![(match_idx, state.db.categories[match_idx].clone())]
+                    } else {
+                        vec![]
+                    }
+                }
+                CategoryTypeaheadMode::Highlight | CategoryTypeaheadMode::Off => {
+                    // Highlight/Off mode: show all categories
+                    state
+                        .db
+                        .categories
+                        .iter()
+                        .enumerate()
+                        .map(|(i, n)| (i, n.clone()))
+                        .collect()
+                }
+            };
+
+            for (idx, name) in categories_to_show {
                 let count = count_commands(&state.db.commands, &name);
                 let is_selected = selected_idx == Some(idx);
+                let is_highlighted = typeahead_mode == CategoryTypeaheadMode::Highlight
+                    && typeahead_match == Some(idx)
+                    && !typeahead_buffer.is_empty();
                 let _is_uncat = name.eq_ignore_ascii_case(DEFAULT_CATEGORY);
 
                 let count_label = format!("{count} command{}", if count == 1 { "" } else { "s" });
@@ -652,25 +705,36 @@ fn show_categories(ui: &mut egui::Ui, state: &mut ConfigState) {
                     ui,
                     ui.make_persistent_id(("config_cat_row", idx)),
                     Margin::symmetric(12, 9),
-                    is_selected,
-                    is_selected && state.scroll_selected_into_view,
+                    is_selected || is_highlighted,
+                    (is_selected || is_highlighted) && state.scroll_selected_into_view,
                     |ui| {
                         ui.horizontal(|ui| {
-                            ui.label(
+                            let name_style = if is_highlighted {
                                 RichText::new(&name)
                                     .strong()
-                                    .color(theme::palette().text_strong),
-                            );
+                                    .color(theme::palette().accent_text)
+                            } else {
+                                RichText::new(&name)
+                                    .strong()
+                                    .color(theme::palette().text_strong)
+                            };
+                            ui.label(name_style);
                             ui.with_layout(
                                 egui::Layout::right_to_left(egui::Align::Center),
                                 |ui| {
                                     ui.add_space(8.0);
-                                    ui.label(RichText::new("›").color(if is_selected {
-                                        theme::palette().text_strong
-                                    } else {
-                                        theme::palette().text_secondary
-                                    }));
-                                    widgets::count_pill(ui, &count_label, is_selected);
+                                    ui.label(RichText::new("›").color(
+                                        if is_selected || is_highlighted {
+                                            theme::palette().text_strong
+                                        } else {
+                                            theme::palette().text_secondary
+                                        },
+                                    ));
+                                    widgets::count_pill(
+                                        ui,
+                                        &count_label,
+                                        is_selected || is_highlighted,
+                                    );
                                 },
                             );
                         });
@@ -1474,6 +1538,10 @@ impl ConfigState {
 
     pub fn set_settings_prevent_window_manager_tiling(&mut self, enabled: bool) {
         self.settings.set_prevent_window_manager_tiling(enabled);
+    }
+
+    pub fn set_settings_category_typeahead_mode(&mut self, mode: CategoryTypeaheadMode) {
+        self.settings.set_category_typeahead_mode(mode);
     }
 
     pub fn set_settings_theme(&mut self, theme: ThemeMode) {

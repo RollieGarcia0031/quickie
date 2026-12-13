@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 
 use eframe::egui::{self, RichText};
-use quickhelp_core::{Source, ThemeMode};
+use quickhelp_core::{CategoryTypeaheadMode, Source, ThemeMode};
 
 use crate::ui::{theme, widgets};
 
@@ -26,6 +26,7 @@ pub enum SettingsAction {
     SetTheme(ThemeMode),
     SetRememberLastCategory(bool),
     SetPreventWindowManagerTiling(bool),
+    SetCategoryTypeaheadMode(CategoryTypeaheadMode),
     ChangePath {
         path: PathBuf,
         choice: PathChoice,
@@ -49,6 +50,7 @@ pub struct SettingsViewState {
     theme: ThemeMode,
     remember_last_category: bool,
     prevent_window_manager_tiling: bool,
+    category_typeahead_mode: CategoryTypeaheadMode,
     dialog: Option<(PathBuf, DialogKind, bool)>,
     error: Option<String>,
 }
@@ -70,6 +72,7 @@ impl SettingsViewState {
             theme: ThemeMode::Dark,
             remember_last_category: false,
             prevent_window_manager_tiling: true,
+            category_typeahead_mode: CategoryTypeaheadMode::Off,
             dialog: None,
             error: notice,
         }
@@ -107,6 +110,16 @@ impl SettingsViewState {
     #[expect(dead_code)]
     pub(crate) fn prevent_window_manager_tiling(&self) -> bool {
         self.prevent_window_manager_tiling
+    }
+
+    /// Updates the category typeahead mode without touching disk.
+    pub fn set_category_typeahead_mode(&mut self, mode: CategoryTypeaheadMode) {
+        self.category_typeahead_mode = mode;
+    }
+
+    /// The current category typeahead mode.
+    pub fn category_typeahead_mode(&self) -> CategoryTypeaheadMode {
+        self.category_typeahead_mode
     }
 
     /// Shows an operation error without leaving the Settings page.
@@ -295,6 +308,51 @@ fn show_sections(
             )
             .small()
             .color(theme::palette().text_secondary),
+        );
+    });
+
+    ui.add_space(12.0);
+    ui.heading(RichText::new("Configure Screen").color(theme::palette().text_strong));
+    ui.add_space(8.0);
+    theme::card_frame(ui.style()).show(ui, |ui| {
+        ui.set_width(ui.available_width());
+        ui.label(
+            RichText::new("Category list type-ahead behavior")
+                .strong()
+                .color(theme::palette().text_strong),
+        );
+        ui.add_space(4.0);
+        ui.label(
+            RichText::new("When typing in the category list on the Configure screen:")
+                .small()
+                .color(theme::palette().text_secondary),
+        );
+        ui.add_space(8.0);
+        let mut mode = state.category_typeahead_mode;
+        ui.radio_value(
+            &mut mode,
+            CategoryTypeaheadMode::Off,
+            "Do nothing (default)",
+        );
+        ui.radio_value(
+            &mut mode,
+            CategoryTypeaheadMode::Filter,
+            "Show only matching categories",
+        );
+        ui.radio_value(
+            &mut mode,
+            CategoryTypeaheadMode::Highlight,
+            "Highlight best match, show all",
+        );
+        if mode != state.category_typeahead_mode {
+            state.category_typeahead_mode = mode;
+            actions.push(SettingsAction::SetCategoryTypeaheadMode(mode));
+        }
+        ui.add_space(4.0);
+        ui.label(
+            RichText::new("Press Esc, arrows, or wait 800ms to clear the typed pattern.")
+                .small()
+                .color(theme::palette().text_secondary),
         );
     });
 
