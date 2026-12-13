@@ -25,6 +25,7 @@ pub enum SettingsAction {
     ResetDefaultOverride,
     SetTheme(ThemeMode),
     SetRememberLastCategory(bool),
+    SetPreventWindowManagerTiling(bool),
     ChangePath {
         path: PathBuf,
         choice: PathChoice,
@@ -47,6 +48,7 @@ pub struct SettingsViewState {
     env_override: bool,
     theme: ThemeMode,
     remember_last_category: bool,
+    prevent_window_manager_tiling: bool,
     dialog: Option<(PathBuf, DialogKind, bool)>,
     error: Option<String>,
 }
@@ -67,6 +69,7 @@ impl SettingsViewState {
             env_override,
             theme: ThemeMode::Dark,
             remember_last_category: false,
+            prevent_window_manager_tiling: true,
             dialog: None,
             error: notice,
         }
@@ -92,6 +95,18 @@ impl SettingsViewState {
     #[cfg(test)]
     pub(crate) fn remember_last_category(&self) -> bool {
         self.remember_last_category
+    }
+
+    /// Updates the prevent window manager tiling checkbox without touching disk.
+    pub fn set_prevent_window_manager_tiling(&mut self, enabled: bool) {
+        self.prevent_window_manager_tiling = enabled;
+    }
+
+    /// Whether prevent window manager tiling is currently checked.
+    #[cfg(test)]
+    #[expect(dead_code)]
+    pub(crate) fn prevent_window_manager_tiling(&self) -> bool {
+        self.prevent_window_manager_tiling
     }
 
     /// Shows an operation error without leaving the Settings page.
@@ -277,6 +292,36 @@ fn show_sections(
             RichText::new(
                 "Within a session, going back from a category always keeps it selected. \
                  Turn this on to select that category when Quick Help starts again.",
+            )
+            .small()
+            .color(theme::palette().text_secondary),
+        );
+    });
+
+    ui.add_space(12.0);
+    ui.heading(RichText::new("Window Behavior").color(theme::palette().text_strong));
+    ui.add_space(8.0);
+    theme::card_frame(ui.style()).show(ui, |ui| {
+        ui.set_width(ui.available_width());
+        let mut prevent_tiling = state.prevent_window_manager_tiling;
+        if ui
+            .checkbox(
+                &mut prevent_tiling,
+                "Prevent window manager from tiling/resizing this window",
+            )
+            .changed()
+        {
+            state.prevent_window_manager_tiling = prevent_tiling;
+            actions.push(SettingsAction::SetPreventWindowManagerTiling(
+                prevent_tiling,
+            ));
+        }
+        ui.add_space(4.0);
+        ui.label(
+            RichText::new(
+                "When enabled (default), the window is not resizable and tells X11 window managers \
+                 (like cortile, i3, sway) to treat it as a dialog — preventing automatic tiling. \
+                 Requires restart to take effect.",
             )
             .small()
             .color(theme::palette().text_secondary),

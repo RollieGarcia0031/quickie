@@ -31,6 +31,7 @@ pub enum Action {
     SettingsResetDefaultOverride,
     SettingsTheme(ThemeMode),
     SettingsRememberLastCategory(bool),
+    SettingsPreventWindowManagerTiling(bool),
     SettingsChangePath {
         path: PathBuf,
         choice: settings_view::PathChoice,
@@ -295,6 +296,9 @@ impl App {
             }
             Action::SettingsRememberLastCategory(enabled) => {
                 self.set_remember_last_category(enabled);
+            }
+            Action::SettingsPreventWindowManagerTiling(enabled) => {
+                self.set_prevent_window_manager_tiling(enabled);
             }
             Action::SettingsReveal => {
                 if let Some(parent) = self.data_path.parent() {
@@ -640,6 +644,31 @@ impl App {
                 self.set_settings_error(err.to_string());
                 if let Mode::Config(state) = &mut self.mode {
                     state.set_settings_remember(self.settings.remember_last_category);
+                }
+            }
+        }
+    }
+
+    /// Enables or disables preventing window manager tiling. The change is
+    /// persisted immediately and takes effect on next launch (window creation
+    /// uses the setting from settings.json).
+    fn set_prevent_window_manager_tiling(&mut self, enabled: bool) {
+        if self.settings.prevent_window_manager_tiling == enabled {
+            return;
+        }
+        let mut next = self.settings.clone();
+        next.prevent_window_manager_tiling = enabled;
+        match next.save(&self.settings_path) {
+            Ok(()) => {
+                self.settings = next;
+                self.settings_notice = None;
+            }
+            Err(err) => {
+                self.set_settings_error(err.to_string());
+                if let Mode::Config(state) = &mut self.mode {
+                    state.set_settings_prevent_window_manager_tiling(
+                        self.settings.prevent_window_manager_tiling,
+                    );
                 }
             }
         }

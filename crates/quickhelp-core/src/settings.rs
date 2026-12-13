@@ -52,6 +52,9 @@ pub struct Settings {
     pub remember_last_category: bool,
     /// The registry spelling of the last category opened, when remembering.
     pub last_category: Option<String>,
+    /// Prevent window manager from tiling/resizing the window (X11: sets _NET_WM_WINDOW_TYPE=Dialog).
+    /// Defaults to true for better UX on tiling window managers.
+    pub prevent_window_manager_tiling: bool,
     /// Keys this version does not know about, kept in input order.
     pub extra: Map<String, Value>,
 }
@@ -64,6 +67,7 @@ impl Default for Settings {
             theme: ThemeMode::Dark,
             remember_last_category: false,
             last_category: None,
+            prevent_window_manager_tiling: true,
             extra: Map::new(),
         }
     }
@@ -134,10 +138,22 @@ impl Settings {
         if let Some(category) = &self.last_category {
             root.insert("last_category".to_string(), Value::String(category.clone()));
         }
+        // Default is true, so write only when explicitly disabled
+        if !self.prevent_window_manager_tiling {
+            root.insert(
+                "prevent_window_manager_tiling".to_string(),
+                Value::Bool(false),
+            );
+        }
         for (key, value) in &self.extra {
             if matches!(
                 key.as_str(),
-                "version" | "commands_path" | "theme" | "remember_last_category" | "last_category"
+                "version"
+                    | "commands_path"
+                    | "theme"
+                    | "remember_last_category"
+                    | "last_category"
+                    | "prevent_window_manager_tiling"
             ) {
                 continue;
             }
@@ -296,11 +312,22 @@ fn parse(text: &str) -> Result<Settings, String> {
         Some(_) => return Err("\"last_category\" must be a string or null".to_string()),
     };
 
+    let prevent_window_manager_tiling = match object.get("prevent_window_manager_tiling") {
+        None | Some(Value::Null) => true,
+        Some(Value::Bool(value)) => *value,
+        Some(_) => return Err("\"prevent_window_manager_tiling\" must be a boolean".to_string()),
+    };
+
     let mut extra = Map::new();
     for (key, value) in object {
         if matches!(
             key.as_str(),
-            "version" | "commands_path" | "theme" | "remember_last_category" | "last_category"
+            "version"
+                | "commands_path"
+                | "theme"
+                | "remember_last_category"
+                | "last_category"
+                | "prevent_window_manager_tiling"
         ) {
             continue;
         }
@@ -313,6 +340,7 @@ fn parse(text: &str) -> Result<Settings, String> {
         theme,
         remember_last_category,
         last_category,
+        prevent_window_manager_tiling,
         extra,
     })
 }
