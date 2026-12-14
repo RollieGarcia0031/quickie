@@ -1576,6 +1576,11 @@ impl ConfigState {
     pub(crate) fn settings_source(&self) -> Source {
         self.settings.source()
     }
+
+    #[cfg(test)]
+    pub(crate) fn settings_category_typeahead_mode(&self) -> CategoryTypeaheadMode {
+        self.settings.category_typeahead_mode()
+    }
 }
 
 #[cfg(test)]
