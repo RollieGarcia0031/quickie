@@ -283,6 +283,7 @@ impl App {
                 );
                 settings.set_theme(self.settings.theme);
                 settings.set_remember_last_category(self.settings.remember_last_category);
+                settings.set_category_typeahead_mode(self.settings.category_typeahead_mode);
                 self.mode = Mode::Config(Box::new(config_view::ConfigState::with_settings(
                     self.db.clone(),
                     settings,
@@ -1423,5 +1424,67 @@ mod tests {
 
         let stored = Settings::load(&settings_path);
         assert_eq!(stored.settings.last_category, None);
+    }
+
+    #[test]
+    fn category_typeahead_mode_is_initialized_in_configure_view() {
+        // Regression test for: CategoryTypeaheadMode setting was not being
+        // applied to the SettingsViewState when opening Configure, so the UI
+        // always showed "Off" even when "Filter" or "Highlight" was saved.
+        let dir = ScratchDir::new();
+
+        // Test Filter mode
+        let settings_filter = Settings {
+            category_typeahead_mode: CategoryTypeaheadMode::Filter,
+            ..Settings::default()
+        };
+        let (mut app, _) = app_with_settings(&dir, "Web entry", settings_filter);
+
+        // Open Configure
+        app.apply_action(Action::OpenConfigure, &eframe::egui::Context::default());
+
+        // Verify the SettingsViewState has the correct mode
+        let Mode::Config(config_state) = &app.mode else {
+            panic!("expected Config mode");
+        };
+        assert_eq!(
+            config_state.settings_category_typeahead_mode(),
+            CategoryTypeaheadMode::Filter,
+            "Configure view should initialize with saved Filter mode"
+        );
+
+        // Test Highlight mode
+        let dir2 = ScratchDir::new();
+        let settings_highlight = Settings {
+            category_typeahead_mode: CategoryTypeaheadMode::Highlight,
+            ..Settings::default()
+        };
+        let (mut app2, _) = app_with_settings(&dir2, "Web entry", settings_highlight);
+
+        app2.apply_action(Action::OpenConfigure, &eframe::egui::Context::default());
+
+        let Mode::Config(config_state2) = &app2.mode else {
+            panic!("expected Config mode");
+        };
+        assert_eq!(
+            config_state2.settings_category_typeahead_mode(),
+            CategoryTypeaheadMode::Highlight,
+            "Configure view should initialize with saved Highlight mode"
+        );
+
+        // Test Off mode (default)
+        let dir3 = ScratchDir::new();
+        let (mut app3, _) = app_with_settings(&dir3, "Web entry", Settings::default());
+
+        app3.apply_action(Action::OpenConfigure, &eframe::egui::Context::default());
+
+        let Mode::Config(config_state3) = &app3.mode else {
+            panic!("expected Config mode");
+        };
+        assert_eq!(
+            config_state3.settings_category_typeahead_mode(),
+            CategoryTypeaheadMode::Off,
+            "Configure view should initialize with default Off mode"
+        );
     }
 }
