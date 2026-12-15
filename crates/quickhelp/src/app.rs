@@ -1472,7 +1472,7 @@ mod tests {
             "Configure view should initialize with saved Highlight mode"
         );
 
-        // Test Off mode (default)
+        // Test Filter mode (default)
         let dir3 = ScratchDir::new();
         let (mut app3, _) = app_with_settings(&dir3, "Web entry", Settings::default());
 
@@ -1483,8 +1483,8 @@ mod tests {
         };
         assert_eq!(
             config_state3.settings_category_typeahead_mode(),
-            CategoryTypeaheadMode::Off,
-            "Configure view should initialize with default Off mode"
+            CategoryTypeaheadMode::Filter,
+            "Configure view should initialize with default Filter mode"
         );
     }
 }
