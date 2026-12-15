@@ -72,7 +72,7 @@ impl SettingsViewState {
             theme: ThemeMode::Dark,
             remember_last_category: false,
             prevent_window_manager_tiling: true,
-            category_typeahead_mode: CategoryTypeaheadMode::Off,
+            category_typeahead_mode: CategoryTypeaheadMode::Filter,
             dialog: None,
             error: notice,
         }
@@ -331,14 +331,10 @@ fn show_sections(
         let mut mode = state.category_typeahead_mode;
         ui.radio_value(
             &mut mode,
-            CategoryTypeaheadMode::Off,
-            "Do nothing (default)",
-        );
-        ui.radio_value(
-            &mut mode,
             CategoryTypeaheadMode::Filter,
-            "Show only matching categories",
+            "Filter matching categories (default)",
         );
+        ui.radio_value(&mut mode, CategoryTypeaheadMode::Off, "Do nothing");
         ui.radio_value(
             &mut mode,
             CategoryTypeaheadMode::Highlight,
@@ -350,9 +346,12 @@ fn show_sections(
         }
         ui.add_space(4.0);
         ui.label(
-            RichText::new("Press Esc, arrows, or wait 800ms to clear the typed pattern.")
-                .small()
-                .color(theme::palette().text_secondary),
+            RichText::new(
+                "Matching checks prefixes and text anywhere in the name, then allows close typos. \
+                 Press Esc, arrows, or wait 800ms to clear the typed pattern.",
+            )
+            .small()
+            .color(theme::palette().text_secondary),
         );
     });
 
@@ -511,6 +510,22 @@ mod tests {
         fn drop(&mut self) {
             let _ = std::fs::remove_dir_all(&self.0);
         }
+    }
+
+    #[test]
+    fn category_typeahead_defaults_to_filter() {
+        let state = SettingsViewState::new(
+            PathBuf::from("current.json"),
+            PathBuf::from("default.json"),
+            Source::Default,
+            false,
+            None,
+        );
+
+        assert_eq!(
+            state.category_typeahead_mode(),
+            CategoryTypeaheadMode::Filter
+        );
     }
 
     #[test]

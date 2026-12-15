@@ -1,5 +1,7 @@
 //! Configure view: clone-based editing of categories, commands, and settings.
 
+use std::collections::HashSet;
+
 use eframe::egui::{self, Margin, RichText};
 
 use quickhelp_core::categories::{
@@ -7,6 +9,7 @@ use quickhelp_core::categories::{
     next_selection_after_delete, rename_category, swap_within_category, validate_new_name,
 };
 use quickhelp_core::model::{DEFAULT_CATEGORY, DEFAULT_TITLE};
+use quickhelp_core::search::ratio;
 use quickhelp_core::{
     commit_entry, CategoryTypeaheadMode, Command, CommandDatabase, EntryDraft, Kind, Source, Step,
     StepKind, ThemeMode,
@@ -373,24 +376,17 @@ pub fn show(ui: &mut egui::Ui, state: &mut ConfigState) -> (Vec<Action>, Option<
         && state.modal.is_none()
         && typeahead_mode != CategoryTypeaheadMode::Off
     {
-        // Capture printable characters for type-ahead from input events
         let events = ui.input(|i| i.raw.events.clone());
-        for event in events {
-            if let egui::Event::Text(text) = event {
-                for ch in text.chars() {
-                    // Only accept printable ASCII characters (letters, digits, space, punctuation)
-                    if ch.is_ascii_graphic() || ch == ' ' {
-                        state.typeahead_buffer.push(ch);
-                        state.typeahead_last_input = Some(ui.input(|i| i.time));
-                        // Try to find matching category
-                        if let Some(idx) =
-                            find_category_by_prefix(&state.db.categories, &state.typeahead_buffer)
-                        {
-                            state.selected_category = Some(state.db.categories[idx].clone());
-                            state.scroll_selected_into_view = true;
-                        }
-                    }
-                }
+        let backspace = ui.input(|i| i.key_pressed(egui::Key::Backspace));
+        let changed = edit_typeahead_buffer(&mut state.typeahead_buffer, &events, backspace);
+        if changed {
+            state.typeahead_last_input = Some(ui.input(|i| i.time));
+            if !state.typeahead_buffer.is_empty() {
+                let matches = find_category_matches(&state.db.categories, &state.typeahead_buffer);
+                state.selected_category = matches
+                    .first()
+                    .map(|matched| state.db.categories[matched.index].clone());
+                state.scroll_selected_into_view = state.selected_category.is_some();
             }
         }
 
@@ -444,7 +440,6 @@ pub fn show(ui: &mut egui::Ui, state: &mut ConfigState) -> (Vec<Action>, Option<
                                 .strong()
                                 .color(theme::palette().text_strong),
                         );
-                        // Show typeahead buffer indicator
                         let typeahead_mode = state.settings.category_typeahead_mode();
                         if typeahead_mode != CategoryTypeaheadMode::Off
                             && !state.typeahead_buffer.is_empty()
@@ -457,7 +452,7 @@ pub fn show(ui: &mut egui::Ui, state: &mut ConfigState) -> (Vec<Action>, Option<
                             };
                             ui.label(
                                 RichText::new(format!(
-                                    "{} type-ahead: {}",
+                                    "{}: {}",
                                     mode_label, state.typeahead_buffer
                                 ))
                                 .color(theme::palette().text_secondary)
@@ -598,14 +593,19 @@ fn show_categories(ui: &mut egui::Ui, state: &mut ConfigState) {
     }
     ui.add_space(8.0);
 
-    // Get typeahead mode and buffer for filtering
+    // Keep result rows in registry order so reordering controls remain intuitive.
     let typeahead_mode = state.settings.category_typeahead_mode();
     let typeahead_buffer = state.typeahead_buffer.clone();
-    let typeahead_match = if !typeahead_buffer.is_empty() {
-        find_category_by_prefix(&state.db.categories, &typeahead_buffer)
+    let typeahead_matches = if !typeahead_buffer.is_empty() {
+        find_category_matches(&state.db.categories, &typeahead_buffer)
     } else {
-        None
+        Vec::new()
     };
+    let best_match = typeahead_matches.first().map(|matched| matched.index);
+    let matched_indices: HashSet<usize> = typeahead_matches
+        .iter()
+        .map(|matched| matched.index)
+        .collect();
 
     let mut move_up = None;
     let mut move_down = None;
@@ -670,33 +670,47 @@ fn show_categories(ui: &mut egui::Ui, state: &mut ConfigState) {
         .show(ui, |ui| {
             ui.add_space(8.0); // top margin
 
-            // Determine which categories to show based on typeahead mode
+            // Filter while preserving the stored category order.
             let categories_to_show: Vec<(usize, String)> = match typeahead_mode {
-                CategoryTypeaheadMode::Filter => {
-                    // Filter mode: only show the matching category
-                    if let Some(match_idx) = typeahead_match {
-                        vec![(match_idx, state.db.categories[match_idx].clone())]
-                    } else {
-                        vec![]
-                    }
-                }
-                CategoryTypeaheadMode::Highlight | CategoryTypeaheadMode::Off => {
-                    // Highlight/Off mode: show all categories
-                    state
-                        .db
-                        .categories
-                        .iter()
-                        .enumerate()
-                        .map(|(i, n)| (i, n.clone()))
-                        .collect()
-                }
+                CategoryTypeaheadMode::Filter if !typeahead_buffer.is_empty() => state
+                    .db
+                    .categories
+                    .iter()
+                    .enumerate()
+                    .filter(|(index, _)| matched_indices.contains(index))
+                    .map(|(index, name)| (index, name.clone()))
+                    .collect(),
+                CategoryTypeaheadMode::Highlight | CategoryTypeaheadMode::Off => state
+                    .db
+                    .categories
+                    .iter()
+                    .enumerate()
+                    .map(|(i, n)| (i, n.clone()))
+                    .collect(),
+                CategoryTypeaheadMode::Filter => state
+                    .db
+                    .categories
+                    .iter()
+                    .enumerate()
+                    .map(|(index, name)| (index, name.clone()))
+                    .collect(),
             };
+
+            if typeahead_mode == CategoryTypeaheadMode::Filter
+                && !typeahead_buffer.is_empty()
+                && typeahead_matches.is_empty()
+            {
+                ui.label(
+                    RichText::new("No categories match this search.")
+                        .color(theme::palette().text_secondary),
+                );
+            }
 
             for (idx, name) in categories_to_show {
                 let count = count_commands(&state.db.commands, &name);
                 let is_selected = selected_idx == Some(idx);
                 let is_highlighted = typeahead_mode == CategoryTypeaheadMode::Highlight
-                    && typeahead_match == Some(idx)
+                    && best_match == Some(idx)
                     && !typeahead_buffer.is_empty();
                 let _is_uncat = name.eq_ignore_ascii_case(DEFAULT_CATEGORY);
 
@@ -1274,13 +1288,78 @@ fn kind_label(kind: Kind) -> &'static str {
     }
 }
 
-/// Finds the first category that starts with the given prefix (case-insensitive).
-/// Returns the index of the matching category, or None if no match.
-fn find_category_by_prefix(categories: &[String], prefix: &str) -> Option<usize> {
-    let lower = prefix.to_lowercase();
-    categories
-        .iter()
-        .position(|c| c.to_lowercase().starts_with(&lower))
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct CategoryMatch {
+    index: usize,
+    tier: u8,
+    similarity: f64,
+}
+
+fn find_category_matches(categories: &[String], query: &str) -> Vec<CategoryMatch> {
+    const FUZZY_MIN_QUERY_CHARS: usize = 4;
+    const FUZZY_MIN_RATIO: f64 = 0.72;
+
+    let needle = query.to_lowercase();
+    if needle.is_empty() {
+        return Vec::new();
+    }
+
+    let mut matches = Vec::new();
+    for (index, category) in categories.iter().enumerate() {
+        let normalized = category.to_lowercase();
+        let matched = if normalized.starts_with(&needle) {
+            Some((0, 1.0))
+        } else if normalized.contains(&needle) {
+            Some((1, 1.0))
+        } else if needle.chars().count() >= FUZZY_MIN_QUERY_CHARS {
+            let similarity = normalized
+                .split_whitespace()
+                .map(|word| ratio(&needle, word))
+                .chain(std::iter::once(ratio(&needle, &normalized)))
+                .fold(0.0, f64::max);
+            (similarity >= FUZZY_MIN_RATIO).then_some((2, similarity))
+        } else {
+            None
+        };
+
+        if let Some((tier, similarity)) = matched {
+            matches.push(CategoryMatch {
+                index,
+                tier,
+                similarity,
+            });
+        }
+    }
+
+    matches.sort_by(|left, right| {
+        left.tier
+            .cmp(&right.tier)
+            .then_with(|| {
+                if left.tier == 2 {
+                    right.similarity.total_cmp(&left.similarity)
+                } else {
+                    std::cmp::Ordering::Equal
+                }
+            })
+            .then_with(|| left.index.cmp(&right.index))
+    });
+    matches
+}
+
+fn edit_typeahead_buffer(buffer: &mut String, events: &[egui::Event], backspace: bool) -> bool {
+    let mut changed = false;
+    for event in events {
+        if let egui::Event::Text(text) = event {
+            for character in text.chars().filter(|character| !character.is_control()) {
+                buffer.push(character);
+                changed = true;
+            }
+        }
+    }
+    if backspace {
+        changed |= buffer.pop().is_some();
+    }
+    changed
 }
 
 fn draw_modal(
@@ -1605,6 +1684,66 @@ mod tests {
             ],
         };
         ConfigState::new(db)
+    }
+
+    #[test]
+    fn category_matches_include_prefix_substring_and_fuzzy_results_in_priority_order() {
+        let categories = vec![
+            "Video Tools".to_string(),
+            "Tools for Video".to_string(),
+            "Videography".to_string(),
+            "Other".to_string(),
+        ];
+
+        let matches = find_category_matches(&categories, "video");
+
+        assert_eq!(
+            matches
+                .iter()
+                .map(|matched| matched.index)
+                .collect::<Vec<_>>(),
+            vec![0, 2, 1]
+        );
+        assert_eq!(matches[0].tier, 0);
+        assert_eq!(matches[1].tier, 0);
+        assert_eq!(matches[2].tier, 1);
+
+        let fuzzy = find_category_matches(&categories, "videx");
+        assert_eq!(fuzzy.first().map(|matched| matched.index), Some(0));
+        assert_eq!(fuzzy.first().map(|matched| matched.tier), Some(2));
+    }
+
+    #[test]
+    fn category_matching_is_unicode_aware_and_keeps_stable_ties() {
+        let categories = vec![
+            "Éditeurs".to_string(),
+            "Édition".to_string(),
+            "Other".to_string(),
+        ];
+
+        let matches = find_category_matches(&categories, "éD");
+
+        assert_eq!(
+            matches
+                .iter()
+                .map(|matched| matched.index)
+                .collect::<Vec<_>>(),
+            vec![0, 1]
+        );
+    }
+
+    #[test]
+    fn typeahead_input_accepts_unicode_and_backspace_removes_one_character() {
+        let mut buffer = String::new();
+        assert!(edit_typeahead_buffer(
+            &mut buffer,
+            &[egui::Event::Text("É🦀".to_string())],
+            false
+        ));
+        assert_eq!(buffer, "É🦀");
+
+        assert!(edit_typeahead_buffer(&mut buffer, &[], true));
+        assert_eq!(buffer, "É");
     }
 
     #[test]

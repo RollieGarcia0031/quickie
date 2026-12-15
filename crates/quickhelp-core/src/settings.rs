@@ -23,14 +23,14 @@ pub enum ThemeMode {
     Light,
 }
 
-/// How the category list responds to typing in Overview mode.
+/// How the category list responds to typing in Configure.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum CategoryTypeaheadMode {
-    /// Typing does nothing in the category list (default).
+    /// Show matching categories while typing (default).
     #[default]
-    Off,
-    /// Show only categories matching the typed prefix.
     Filter,
+    /// Typing does nothing in the category list.
+    Off,
     /// Show all categories, highlight the best match.
     Highlight,
 }
@@ -96,7 +96,7 @@ pub struct Settings {
     /// Prevent window manager from tiling/resizing the window (X11: sets _NET_WM_WINDOW_TYPE=Dialog).
     /// Defaults to true for better UX on tiling window managers.
     pub prevent_window_manager_tiling: bool,
-    /// How the category list responds to typing in Overview mode.
+    /// How the category list responds to typing in Configure.
     pub category_typeahead_mode: CategoryTypeaheadMode,
     /// Keys this version does not know about, kept in input order.
     pub extra: Map<String, Value>,
@@ -111,7 +111,7 @@ impl Default for Settings {
             remember_last_category: false,
             last_category: None,
             prevent_window_manager_tiling: true,
-            category_typeahead_mode: CategoryTypeaheadMode::Off,
+            category_typeahead_mode: CategoryTypeaheadMode::Filter,
             extra: Map::new(),
         }
     }
@@ -189,8 +189,8 @@ impl Settings {
                 Value::Bool(false),
             );
         }
-        // Default is Off, so write only when not default
-        if self.category_typeahead_mode != CategoryTypeaheadMode::Off {
+        // Default is Filter, so write only when not default
+        if self.category_typeahead_mode != CategoryTypeaheadMode::Filter {
             root.insert(
                 "category_typeahead_mode".to_string(),
                 Value::String(self.category_typeahead_mode.as_str().to_string()),
@@ -371,8 +371,8 @@ fn parse(text: &str) -> Result<Settings, String> {
     };
 
     let category_typeahead_mode = match object.get("category_typeahead_mode") {
-        None | Some(Value::Null) => CategoryTypeaheadMode::Off,
-        Some(Value::String(value)) => value.parse().unwrap_or(CategoryTypeaheadMode::Off),
+        None | Some(Value::Null) => CategoryTypeaheadMode::Filter,
+        Some(Value::String(value)) => value.parse().unwrap_or(CategoryTypeaheadMode::Filter),
         Some(_) => return Err("\"category_typeahead_mode\" must be a string or null".to_string()),
     };
 

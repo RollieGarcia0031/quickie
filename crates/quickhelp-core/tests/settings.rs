@@ -4,8 +4,8 @@ use std::fs;
 use std::path::PathBuf;
 
 use quickhelp_core::settings::{
-    legacy_candidate, resolve_data_file, Settings, SettingsError, Source, ThemeMode,
-    SETTINGS_VERSION,
+    legacy_candidate, resolve_data_file, CategoryTypeaheadMode, Settings, SettingsError, Source,
+    ThemeMode, SETTINGS_VERSION,
 };
 use serde_json::{json, Map};
 
@@ -239,6 +239,54 @@ fn load_is_tolerant_of_an_unexpected_version() {
     assert_eq!(loaded.notice, None);
     assert_eq!(loaded.settings.version, SETTINGS_VERSION);
     assert_eq!(loaded.settings.commands_path, None);
+}
+
+#[test]
+fn category_typeahead_defaults_to_filter_for_older_settings_files() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let path = dir.path().join("settings.json");
+    fs::write(&path, r#"{"version": 1, "commands_path": null}"#).expect("write settings");
+
+    let loaded = Settings::load(&path);
+
+    assert_eq!(
+        Settings::default().category_typeahead_mode,
+        CategoryTypeaheadMode::Filter
+    );
+    assert_eq!(loaded.notice, None);
+    assert_eq!(
+        loaded.settings.category_typeahead_mode,
+        CategoryTypeaheadMode::Filter
+    );
+}
+
+#[test]
+fn category_typeahead_default_is_omitted_and_alternatives_round_trip() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let path = dir.path().join("settings.json");
+
+    Settings::default().save(&path).expect("save default");
+    assert!(!fs::read_to_string(&path)
+        .expect("read default")
+        .contains("category_typeahead_mode"));
+
+    for mode in [CategoryTypeaheadMode::Off, CategoryTypeaheadMode::Highlight] {
+        let settings = Settings {
+            category_typeahead_mode: mode,
+            ..Settings::default()
+        };
+        settings.save(&path).expect("save mode");
+        let loaded = Settings::load(&path);
+
+        assert_eq!(loaded.notice, None);
+        assert_eq!(loaded.settings.category_typeahead_mode, mode);
+        assert!(fs::read_to_string(&path)
+            .expect("read saved mode")
+            .contains(&format!(
+                r#""category_typeahead_mode": "{}""#,
+                mode.as_str()
+            )));
+    }
 }
 
 #[test]
